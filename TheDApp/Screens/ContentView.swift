@@ -1,23 +1,50 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @State private var showAlert = false
     @State private var inputText = ""
     @State private var callbackURL: URL? = URL(string: "morbijlee://")
+    @State private var showProtectionBanner = false
 
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        ZStack {
+            // Main protected content (captures completely black/blank in screenshots)
+            ProtectedViewContainer {
+                VStack {
+                    Image(systemName: "globe")
+                        .imageScale(.large)
+                        .foregroundStyle(.tint)
+                    Text("Hello, world!")
 
-            Button("Open Input") {
-                showAlert = true
+                    Button("Open Input") {
+                        showAlert = true
+                    }
+                    .padding()
+                }
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding()
+            .ignoresSafeArea()
+
+            // 1-second white screen overlay shown whenever a screenshot is triggered
+            if showProtectionBanner {
+                Color.white
+                    .ignoresSafeArea()
+                    .overlay(
+                        VStack(spacing: 16) {
+                            Image(systemName: "lock.shield.fill")
+                                .font(.system(size: 64))
+                                .foregroundColor(.black)
+                            Text("This screen is protected")
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundColor(.black)
+                        }
+                    )
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
         }
-        .padding()
         .alert("Enter text", isPresented: $showAlert) {
             TextField("Type something", text: $inputText)
             Button("Submit") {
@@ -29,6 +56,17 @@ struct ContentView: View {
         }
         .onOpenURL { url in
             callbackURL = extractCallbackURL(from: url)
+        }
+        // Detect screenshot trigger and display the 1-second white warning
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                showProtectionBanner = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    showProtectionBanner = false
+                }
+            }
         }
     }
 
