@@ -1,26 +1,14 @@
-//
-//  HomeView.swift
-//  TheDApp
-//
-//  Created by Sangam Nayak on 07/12/26.
-//
-
 import SwiftUI
 
 struct HomeView: View {
     @Environment(AppSession.self) private var session
+    @State private var showEditProfile = false
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(systemName: "person.crop.circle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 52, height: 52)
-                    .foregroundStyle(.secondary)
-
+            HStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Hello,")
+                    Text(session.welcomeMessage)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(session.userName)
@@ -29,13 +17,24 @@ struct HomeView: View {
 
                 Spacer()
 
-                Button("Logout") { session.logout() }
-                    .font(.footnote)
+                Button { showEditProfile = true } label: {
+                    Image(systemName: "square.and.pencil")
+                }
+                .accessibilityLabel("Edit profile")
+
+                Button { session.logout() } label: {
+                    Image(systemName: "rectangle.portrait.and.arrow.right")
+                }
+                .accessibilityLabel("Logout")
             }
+            .font(.title3)
             .padding()
             .background(.bar)
 
             Spacer()
+        }
+        .sheet(isPresented: $showEditProfile) {
+            EditProfileView()
         }
     }
 }

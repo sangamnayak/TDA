@@ -17,11 +17,17 @@ enum UserStore {
         static let pwSalt = "pwSalt"
         static let pwHash = "pwHash"
         static let name = "name"
+        static let welcome = "welcomeMessage"
     }
 
     static var hasSeenIntro: Bool {
         get { defaults.bool(forKey: Keys.seenIntro) }
         set { defaults.set(newValue, forKey: Keys.seenIntro) }
+    }
+    
+    static var welcomeMessage: String {
+        get { defaults.string(forKey: Keys.welcome) ?? "Hello," }
+        set { defaults.set(newValue, forKey: Keys.welcome) }
     }
 
     static var hasAccount: Bool { load() != nil }
