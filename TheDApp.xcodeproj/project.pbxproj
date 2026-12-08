@@ -14,7 +14,6 @@
 		4E2EEDF2305B8EF7008A221B /* Exceptions for "TheDApp" folder in "TheDApp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Core/AppSession.swift,
 				Info.plist,
 			);
 			target = 4EB1F5EF3056B51200911D91 /* TheDApp */;

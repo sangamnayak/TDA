@@ -1,10 +1,3 @@
-//
-//  LoginView.swift
-//  TheDApp
-//
-//  Created by Sangam Nayak on 07/12/26.
-//
-
 import SwiftUI
 
 struct LoginView: View {
@@ -12,8 +5,8 @@ struct LoginView: View {
 
     @State private var userID = ""
     @State private var password = ""
-    @State private var keyText = ""
     @State private var errorMessage: String?
+    @State private var showNewProfileAlert = false
 
     var body: some View {
         ZStack {
@@ -23,14 +16,13 @@ struct LoginView: View {
                 Spacer().frame(height: 60)
                 Text("Welcome back")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
-                Text("Enter your details to unlock your data.")
+                Text("Enter your details to continue.")
                     .foregroundStyle(.white.opacity(0.6))
 
                 TextField("UserID (mobile number)", text: $userID)
                     .keyboardType(.numberPad)
                     .fieldStyle()
                 SecureField("Password", text: $password).fieldStyle()
-                SecureField("Encryption key", text: $keyText).fieldStyle()
 
                 if let errorMessage {
                     Text(errorMessage).font(.footnote).foregroundStyle(.red)
@@ -47,16 +39,27 @@ struct LoginView: View {
                         .foregroundStyle(.black)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
+
+                Button("Create a new profile? Sign Up") { showNewProfileAlert = true }
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(maxWidth: .infinity)
             }
             .padding(24)
             .foregroundStyle(.white)
+        }
+        .alert("Create a new profile?", isPresented: $showNewProfileAlert) {
+            Button("Continue", role: .destructive) { session.showSignUp() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your existing profile and all its data will be permanently erased once the new profile is created. This can't be undone.")
         }
     }
 
     private func login() {
         errorMessage = nil
         do {
-            try session.login(userID: userID, password: password, keyText: keyText)
+            try session.login(userID: userID, password: password)
         } catch {
             errorMessage = error.localizedDescription
         }

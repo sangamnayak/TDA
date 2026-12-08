@@ -16,8 +16,7 @@ enum UserStore {
         static let idHash = "idHash"
         static let pwSalt = "pwSalt"
         static let pwHash = "pwHash"
-        static let keySalt = "keySalt"
-        static let nameEnc = "nameEnc"
+        static let name = "name"
     }
 
     static var hasSeenIntro: Bool {
@@ -25,26 +24,30 @@ enum UserStore {
         set { defaults.set(newValue, forKey: Keys.seenIntro) }
     }
 
-    static var hasAccount: Bool { defaults.data(forKey: Keys.nameEnc) != nil }
+    static var hasAccount: Bool { load() != nil }
 
-    static func save(idSalt: Data, idHash: Data, pwSalt: Data, pwHash: Data,
-                     keySalt: Data, nameEnc: Data) {
+    static func save(name: String, idSalt: Data, idHash: Data, pwSalt: Data, pwHash: Data) {
+        defaults.set(name, forKey: Keys.name)
         defaults.set(idSalt, forKey: Keys.idSalt)
         defaults.set(idHash, forKey: Keys.idHash)
         defaults.set(pwSalt, forKey: Keys.pwSalt)
         defaults.set(pwHash, forKey: Keys.pwHash)
-        defaults.set(keySalt, forKey: Keys.keySalt)
-        defaults.set(nameEnc, forKey: Keys.nameEnc)
     }
 
-    static func load() -> (idSalt: Data, idHash: Data, pwSalt: Data, pwHash: Data,
-                           keySalt: Data, nameEnc: Data)? {
-        guard let idSalt = defaults.data(forKey: Keys.idSalt),
+    static func load() -> (name: String, idSalt: Data, idHash: Data, pwSalt: Data, pwHash: Data)? {
+        guard let name = defaults.string(forKey: Keys.name),
+              let idSalt = defaults.data(forKey: Keys.idSalt),
               let idHash = defaults.data(forKey: Keys.idHash),
               let pwSalt = defaults.data(forKey: Keys.pwSalt),
-              let pwHash = defaults.data(forKey: Keys.pwHash),
-              let keySalt = defaults.data(forKey: Keys.keySalt),
-              let nameEnc = defaults.data(forKey: Keys.nameEnc) else { return nil }
-        return (idSalt, idHash, pwSalt, pwHash, keySalt, nameEnc)
+              let pwHash = defaults.data(forKey: Keys.pwHash) else { return nil }
+        return (name, idSalt, idHash, pwSalt, pwHash)
+    }
+
+    /// Wipes everything this app has stored (profile and all future data).
+    static func eraseAll() {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        let seen = hasSeenIntro
+        defaults.removePersistentDomain(forName: bundleID)
+        hasSeenIntro = seen
     }
 }
