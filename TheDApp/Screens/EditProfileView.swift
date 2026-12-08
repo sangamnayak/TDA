@@ -137,7 +137,7 @@ struct EditProfileView: View {
     }
 }
 
-private struct CheckRow: View {
+struct CheckRow: View {
     let title: String
     @Binding var isOn: Bool
 

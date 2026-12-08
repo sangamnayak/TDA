@@ -99,4 +99,9 @@ final class AppSession {
         userName = ""
         stage = .login
     }
+    
+    func verifyPassword(_ password: String) -> Bool {
+        guard let saved = UserStore.load() else { return false }
+        return CryptoManager.pbkdf2(password, salt: saved.pwSalt) == saved.pwHash
+    }
 }
