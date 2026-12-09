@@ -13,7 +13,7 @@ struct Project: Identifiable, Codable, Equatable {
     var details: String
     var symbol: String        // SF Symbol name
     let keySalt: Data
-    let keyCheck: Data        // encrypted check phrase; proves a typed key is correct
+    var keyCheck: Data        // the project name, encrypted with the project's key; a wrong key can't decrypt it
 }
 
 enum ProjectError: LocalizedError {
@@ -29,14 +29,17 @@ final class ProjectStore {
     private(set) var projects: [Project] = []
 
     private static let storageKey = "projects"
-    private static let checkPhrase = "project-key-check"
 
-    init() { load() }
+    init() {
+        LegacyKeyCleanup.run()   // one-time: removes keys stored by the old Face ID feature
+        load()
+    }
 
     func add(name: String, details: String, symbol: String, keyText: String) throws {
         let salt = CryptoManager.randomSalt()
         let key = CryptoManager.symmetricKey(from: keyText, salt: salt)
-        let check = try CryptoManager.encrypt(Self.checkPhrase, with: key)
+        // The key itself is never stored. Only the project name encrypted with it is.
+        let check = try CryptoManager.encrypt(name, with: key)
 
         projects.append(Project(id: UUID(), name: name, details: details,
                                 symbol: symbol, keySalt: salt, keyCheck: check))
@@ -49,7 +52,12 @@ final class ProjectStore {
         guard verifyKey(keyText, for: project) else { throw ProjectError.wrongKey }
         guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
 
-        if let name { projects[index].name = name }
+        if let name {
+            projects[index].name = name
+            // Keep the encrypted copy of the name in step with the visible one.
+            let key = CryptoManager.symmetricKey(from: keyText, salt: project.keySalt)
+            projects[index].keyCheck = try CryptoManager.encrypt(name, with: key)
+        }
         if let details { projects[index].details = details }
         if let symbol { projects[index].symbol = symbol }
         save()
@@ -60,9 +68,11 @@ final class ProjectStore {
         save()
     }
 
+    /// A key is right only if it can decrypt the project's encrypted name.
+    /// AES-GCM is authenticated, so a wrong key always fails to decrypt.
     func verifyKey(_ keyText: String, for project: Project) -> Bool {
         let key = CryptoManager.symmetricKey(from: keyText, salt: project.keySalt)
-        return (try? CryptoManager.decrypt(project.keyCheck, with: key)) == Self.checkPhrase
+        return (try? CryptoManager.decrypt(project.keyCheck, with: key)) != nil
     }
 
     // MARK: - Persistence (UserDefaults)
