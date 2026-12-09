@@ -13,6 +13,13 @@ struct HomeView: View {
     @State private var deletePassword = ""
     @State private var showWrongPassword = false
 
+    // NEW: open a project with its encryption key
+    @State private var projectToOpen: Project?
+    @State private var showOpenAlert = false
+    @State private var openKey = ""
+    @State private var showWrongKey = false
+    @State private var openedProject: UnlockedProject?
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -49,6 +56,24 @@ struct HomeView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("The project was not deleted.")
+        }
+        // NEW: encryption key prompt
+        .alert("Enter Encryption Key", isPresented: $showOpenAlert, presenting: projectToOpen) { project in
+            SecureField("Encryption key", text: $openKey)
+            Button("Open") { openProject(project) }
+            Button("Cancel", role: .cancel) { openKey = "" }
+        } message: { project in
+            Text("Enter the encryption key of “\(project.name)” to open it.")
+        }
+        // NEW
+        .alert("Incorrect encryption key", isPresented: $showWrongKey) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The project was not opened.")
+        }
+        // NEW: the Project screen
+        .fullScreenCover(item: $openedProject) { unlocked in
+            ProjectScreen(unlocked: unlocked, projectStore: store)
         }
     }
 
@@ -124,6 +149,14 @@ struct HomeView: View {
                             showDeleteAlert = true
                         }
                     )
+                    // NEW: tap a project to open it (the ⋯ menu keeps its own taps)
+                    .contentShape(RoundedRectangle(cornerRadius: 16))
+                    .onTapGesture {
+                        projectToOpen = project
+                        openKey = ""
+                        showOpenAlert = true
+                    }
+                    .accessibilityAddTraits(.isButton)
                 }
             }
             .padding()
@@ -134,11 +167,23 @@ struct HomeView: View {
 
     private func confirmDelete(_ project: Project) {
         if session.verifyPassword(deletePassword) {
+            ProjectDataStore.eraseAll(for: project.id)   // NEW: remove this project's encrypted data too
             store.delete(project)
         } else {
             showWrongPassword = true
         }
         deletePassword = ""
+    }
+
+    // NEW
+    private func openProject(_ project: Project) {
+        if store.verifyKey(openKey, for: project) {
+            let key = CryptoManager.symmetricKey(from: openKey, salt: project.keySalt)
+            openedProject = UnlockedProject(project: project, key: key)
+        } else {
+            showWrongKey = true
+        }
+        openKey = ""
     }
 }
 
