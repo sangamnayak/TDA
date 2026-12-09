@@ -4,10 +4,13 @@
 //
 
 import SwiftUI
+import CryptoKit
+import LocalAuthentication
 
 struct ProjectScreen: View {
     let project: Project
     let projectStore: ProjectStore
+    private let key: SymmetricKey
 
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -23,9 +26,18 @@ struct ProjectScreen: View {
     @State private var deletePassword = ""
     @State private var showWrongPassword = false
 
+    // Face ID / Touch ID
+    @State private var biometricOn: Bool
+    @State private var showEnablePrompt = false
+    @State private var showDisablePrompt = false
+    @State private var biometricError = ""
+    @State private var showBiometricError = false
+
     init(unlocked: UnlockedProject, projectStore: ProjectStore) {
         self.project = unlocked.project
         self.projectStore = projectStore
+        self.key = unlocked.key
+        _biometricOn = State(initialValue: BiometricKeyStore.isEnabled(for: unlocked.project.id))
         _data = State(initialValue: ProjectDataStore(projectID: unlocked.project.id, key: unlocked.key))
     }
 
@@ -55,6 +67,27 @@ struct ProjectScreen: View {
         } message: {
             Text("Nothing was deleted.")
         }
+        .alert("Use \(BiometricKeyStore.biometryName) for this project?", isPresented: $showEnablePrompt) {
+            Button("Enable") { enableBiometrics() }
+            Button("Not Now", role: .cancel) { BiometricKeyStore.setDeclined(true, for: project.id) }
+        } message: {
+            Text("Next time you can open this project with \(BiometricKeyStore.biometryName) instead of typing the key. The key is kept in the secure keychain on this device.")
+        }
+        .alert("Turn off \(BiometricKeyStore.biometryName)?", isPresented: $showDisablePrompt) {
+            Button("Turn Off", role: .destructive) {
+                BiometricKeyStore.remove(for: project.id)
+                BiometricKeyStore.setDeclined(true, for: project.id)
+                biometricOn = false
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You'll need to enter this project's encryption key to open it.")
+        }
+        .alert("\(BiometricKeyStore.biometryName)", isPresented: $showBiometricError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(biometricError)
+        }
     }
 
     // MARK: - Pieces
@@ -72,6 +105,17 @@ struct ProjectScreen: View {
                 .lineLimit(1)
 
             Spacer()
+
+            if BiometricKeyStore.isAvailable {
+                Button {
+                    if biometricOn { showDisablePrompt = true } else { showEnablePrompt = true }
+                } label: {
+                    Image(systemName: BiometricKeyStore.symbolName)
+                        .foregroundStyle(biometricOn ? Color.accentColor : Color.secondary)
+                }
+                .accessibilityLabel(biometricOn ? "Turn off \(BiometricKeyStore.biometryName)"
+                                                : "Turn on \(BiometricKeyStore.biometryName)")
+            }
 
             Menu {
                 ForEach(ItemKind.allCases) { kind in
@@ -215,6 +259,23 @@ struct ProjectScreen: View {
     }
 
     // MARK: - Actions
+
+    private func enableBiometrics() {
+        Task {
+            do {
+                try await BiometricKeyStore.authenticate(reason: "Turn on unlock for this project")
+                try BiometricKeyStore.save(key, for: project.id)
+                biometricOn = true
+            } catch let error as LAError
+                        where error.code == .userCancel || error.code == .systemCancel
+                           || error.code == .appCancel || error.code == .userFallback {
+                // Cancelled: leave it off.
+            } catch {
+                biometricError = error.localizedDescription
+                showBiometricError = true
+            }
+        }
+    }
 
     private func confirmDelete(_ item: ProjectItem) {
         if session.verifyPassword(deletePassword) {

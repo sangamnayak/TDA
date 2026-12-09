@@ -35,7 +35,8 @@ final class AppSession {
     func signUp(name: String, mobile: String, password: String) {
         // Any previous profile and data is erased before the new one is saved.
         UserStore.eraseAll()
-
+        BiometricKeyStore.removeAll()
+        
         let idSalt = CryptoManager.randomSalt()
         let pwSalt = CryptoManager.randomSalt()
 
