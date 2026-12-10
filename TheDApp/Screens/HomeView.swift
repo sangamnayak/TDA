@@ -169,6 +169,7 @@ struct HomeView: View {
         if session.verifyPassword(deletePassword) {
             ProjectDataStore.eraseAll(for: project.id)   // NEW: remove this project's encrypted data too
             ToDoDataStore.eraseAll(for: project.id)      // NEW: and its To Do lists and tasks
+            StatusDataStore.eraseAll(for: project.id)
             store.delete(project)
         } else {
             showWrongPassword = true

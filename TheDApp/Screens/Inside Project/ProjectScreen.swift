@@ -14,7 +14,10 @@ struct ProjectScreen: View {
 
     @State private var data: ProjectDataStore
     @State private var todo: ToDoDataStore
+    @State private var statusStore: StatusDataStore
     @State private var openedTodo: ProjectItem?
+    @State private var openedStatus: ProjectItem?        // NEW
+    @State private var noteToView: ProjectItem?
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: ItemKind = .status
 
@@ -31,6 +34,7 @@ struct ProjectScreen: View {
         self.projectStore = projectStore
         _data = State(initialValue: ProjectDataStore(projectID: unlocked.project.id, key: unlocked.key))
         _todo = State(initialValue: ToDoDataStore(projectID: unlocked.project.id, key: unlocked.key))
+        _statusStore = State(initialValue: StatusDataStore(projectID: unlocked.project.id, key: unlocked.key))
     }
 
     var body: some View {
@@ -50,6 +54,14 @@ struct ProjectScreen: View {
         // To Do: open its lists
         .fullScreenCover(item: $openedTodo) { item in
             ToDoListScreen(todoItem: item, todo: todo)
+        }
+        // Status: open its items
+        .fullScreenCover(item: $openedStatus) { item in
+            StatusListScreen(statusItem: item, store: statusStore)
+        }
+        // Note: all details
+        .sheet(item: $noteToView) { item in
+            NoteDetailView(item: item)
         }
         // Unfinished tasks from earlier days move into today's list
         .onAppear { todo.rollOver() }
@@ -224,8 +236,14 @@ struct ProjectScreen: View {
                     )
                     .contentShape(RoundedRectangle(cornerRadius: 16))
                     .onTapGesture {
-                        if item.kind == .todo { openedTodo = item }
+                        switch item.kind {
+                        case .todo:     openedTodo = item
+                        case .status:   openedStatus = item
+                        case .note:     noteToView = item
+                        case .reminder: break
+                        }
                     }
+                    .accessibilityAddTraits(item.kind == .reminder ? [] : .isButton)
                     .accessibilityAddTraits(item.kind == .todo ? .isButton : [])
                 }
             }
@@ -238,6 +256,7 @@ struct ProjectScreen: View {
     private func confirmDelete(_ item: ProjectItem) {
         if session.verifyPassword(deletePassword) {
             if item.kind == .todo { todo.deleteAll(forTodo: item.id) }   // its lists and tasks go too
+            if item.kind == .status { statusStore.deleteAll(forStatus: item.id) }   // its items go too
             data.delete(item)
         } else {
             showWrongPassword = true
