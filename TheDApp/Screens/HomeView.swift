@@ -168,6 +168,7 @@ struct HomeView: View {
     private func confirmDelete(_ project: Project) {
         if session.verifyPassword(deletePassword) {
             ProjectDataStore.eraseAll(for: project.id)   // NEW: remove this project's encrypted data too
+            ToDoDataStore.eraseAll(for: project.id)      // NEW: and its To Do lists and tasks
             store.delete(project)
         } else {
             showWrongPassword = true

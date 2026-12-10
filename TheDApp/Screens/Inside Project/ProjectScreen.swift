@@ -13,6 +13,9 @@ struct ProjectScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var data: ProjectDataStore
+    @State private var todo: ToDoDataStore
+    @State private var openedTodo: ProjectItem?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: ItemKind = .status
 
     @State private var creatingKind: ItemKind?
@@ -27,6 +30,7 @@ struct ProjectScreen: View {
         self.project = unlocked.project
         self.projectStore = projectStore
         _data = State(initialValue: ProjectDataStore(projectID: unlocked.project.id, key: unlocked.key))
+        _todo = State(initialValue: ToDoDataStore(projectID: unlocked.project.id, key: unlocked.key))
     }
 
     var body: some View {
@@ -42,6 +46,16 @@ struct ProjectScreen: View {
             EditItemView(data: data, item: item) { keyText in
                 projectStore.verifyKey(keyText, for: project)
             }
+        }
+        // To Do: open its lists
+        .fullScreenCover(item: $openedTodo) { item in
+            ToDoListScreen(todoItem: item, todo: todo)
+        }
+        // Unfinished tasks from earlier days move into today's list
+        .onAppear { todo.rollOver() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in todo.rollOver() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { todo.rollOver() }
         }
         .alert("Delete", isPresented: $showDeleteAlert, presenting: itemToDelete) { item in
             SecureField("Password", text: $deletePassword)
@@ -208,6 +222,11 @@ struct ProjectScreen: View {
                             showDeleteAlert = true
                         }
                     )
+                    .contentShape(RoundedRectangle(cornerRadius: 16))
+                    .onTapGesture {
+                        if item.kind == .todo { openedTodo = item }
+                    }
+                    .accessibilityAddTraits(item.kind == .todo ? .isButton : [])
                 }
             }
             .padding()
@@ -218,6 +237,7 @@ struct ProjectScreen: View {
 
     private func confirmDelete(_ item: ProjectItem) {
         if session.verifyPassword(deletePassword) {
+            if item.kind == .todo { todo.deleteAll(forTodo: item.id) }   // its lists and tasks go too
             data.delete(item)
         } else {
             showWrongPassword = true
