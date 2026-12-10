@@ -3,7 +3,7 @@
 //  TheDApp
 //
 //  One creation flow for Status, To Do, Note and Reminders:
-//  title -> description -> symbol -> Add.
+//  title -> description -> symbol -> Add. Reminders start with an extra "when" step.
 //
 
 import SwiftUI
@@ -15,21 +15,44 @@ struct CreateItemView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    private enum Step: Int { case title, details, symbol }
+    private enum Step { case when, title, details, symbol }
 
-    @State private var step: Step = .title
+    /// Reminders start by asking when; every other kind starts at the title.
+    private var steps: [Step] {
+        kind == .reminder ? [.when, .title, .details, .symbol] : [.title, .details, .symbol]
+    }
+
+    @State private var step: Step
+    @State private var remindAt = CreateItemView.defaultReminderDate()
     @State private var title = ""
     @State private var details = ""
     @State private var symbol = SymbolPicker.options[0]
     @State private var errorMessage: String?
 
+    init(kind: ItemKind, data: ProjectDataStore, onAdded: @escaping () -> Void = {}) {
+        self.kind = kind
+        self.data = data
+        self.onAdded = onAdded
+        _step = State(initialValue: kind == .reminder ? .when : .title)
+    }
+
+    /// One hour from now, on a whole minute.
+    private static func defaultReminderDate() -> Date {
+        let inAnHour = Date().addingTimeInterval(3600)
+        let seconds = Calendar.current.component(.second, from: inAnHour)
+        return inAnHour.addingTimeInterval(TimeInterval(-seconds))
+    }
+
+    private var stepIndex: Int { steps.firstIndex(of: step) ?? 0 }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             header
 
-            content
-
-            Spacer()
+            ScrollView {
+                content
+            }
+            .scrollBounceBehavior(.basedOnSize)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -55,17 +78,17 @@ struct CreateItemView: View {
         HStack {
             Button {
                 errorMessage = nil
-                if let previous = Step(rawValue: step.rawValue - 1) {
-                    step = previous
+                if stepIndex > 0 {
+                    step = steps[stepIndex - 1]
                 } else {
                     dismiss()
                 }
             } label: {
-                Image(systemName: step == .title ? "xmark" : "chevron.left")
+                Image(systemName: stepIndex == 0 ? "xmark" : "chevron.left")
                     .font(.title3.weight(.semibold))
             }
             Spacer()
-            Text("\(kind.title) · Step \(step.rawValue + 1) of 3")
+            Text("\(kind.title) · Step \(stepIndex + 1) of \(steps.count)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -74,6 +97,15 @@ struct CreateItemView: View {
     @ViewBuilder
     private var content: some View {
         switch step {
+        case .when:
+            question("When should we remind you?", subtitle: "Pick the date and time.") {
+                DatePicker("Remind me at", selection: $remindAt, in: Date()...,
+                           displayedComponents: [.date, .hourAndMinute])
+                    .datePickerStyle(.graphical)
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            }
+
         case .title:
             question(kind.createTitleQuestion, subtitle: "Choose a short, clear title.") {
                 TextField(kind.titleField, text: $title).itemInputStyle()
@@ -108,6 +140,12 @@ struct CreateItemView: View {
         errorMessage = nil
 
         switch step {
+        case .when:
+            guard remindAt > Date() else {
+                errorMessage = "Please pick a time in the future."; return
+            }
+            step = .title
+
         case .title:
             guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 errorMessage = "Please enter a title."; return
@@ -125,7 +163,8 @@ struct CreateItemView: View {
                 try data.add(kind: kind,
                              title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                              details: details.trimmingCharacters(in: .whitespacesAndNewlines),
-                             symbol: symbol)
+                             symbol: symbol,
+                             remindAt: kind == .reminder ? remindAt : nil)
                 onAdded()
                 dismiss()
             } catch {

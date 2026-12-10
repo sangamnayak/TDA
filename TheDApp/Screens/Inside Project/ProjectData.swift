@@ -67,7 +67,7 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "Track where something stands."
         case .todo:     return "Create lists of things to get done."
         case .note:     return "Keep written notes for this project."
-        case .reminder: return "Remember things, stamped with when you added them."
+        case .reminder: return "Pick a date and time, and see what's coming up next."
         }
     }
 }
@@ -80,6 +80,9 @@ struct ItemContent: Codable, Equatable {
     var details: String
     var symbol: String
     let createdAt: Date
+    /// Reminders only: when the user wants to be reminded. Optional so items saved before
+    /// this field existed still decode.
+    var remindAt: Date? = nil
 }
 
 /// Decrypted, in-memory item.
@@ -87,6 +90,21 @@ struct ProjectItem: Identifiable, Equatable {
     let id: UUID
     let kind: ItemKind
     var content: ItemContent
+
+    /// When a reminder is due. Older reminders (saved without a date) fall back to when they were added.
+    var reminderDate: Date { content.remindAt ?? content.createdAt }
+}
+
+extension Array where Element == ProjectItem {
+    /// Upcoming reminders first, nearest to `now` on top. Reminders that have already
+    /// passed follow, the most recently passed first.
+    func sortedByReminder(now: Date = Date()) -> [ProjectItem] {
+        sorted { a, b in
+            let aUpcoming = a.reminderDate >= now, bUpcoming = b.reminderDate >= now
+            if aUpcoming != bUpcoming { return aUpcoming }
+            return aUpcoming ? a.reminderDate < b.reminderDate : a.reminderDate > b.reminderDate
+        }
+    }
 }
 
 /// What actually sits in UserDefaults: only an id, a kind and an encrypted blob.
@@ -130,11 +148,12 @@ final class ProjectDataStore {
         items.filter { $0.kind == kind }
     }
 
-    func add(kind: ItemKind, title: String, details: String, symbol: String) throws {
+    func add(kind: ItemKind, title: String, details: String, symbol: String, remindAt: Date? = nil) throws {
         let item = ProjectItem(
             id: UUID(),
             kind: kind,
-            content: ItemContent(title: title, details: details, symbol: symbol, createdAt: Date())
+            content: ItemContent(title: title, details: details, symbol: symbol,
+                                 createdAt: Date(), remindAt: remindAt)
         )
         var updated = items
         updated.insert(item, at: 0)          // newest first
@@ -143,12 +162,14 @@ final class ProjectDataStore {
     }
 
     /// Only non-nil fields are changed.
-    func update(_ item: ProjectItem, title: String?, details: String?, symbol: String?) throws {
+    func update(_ item: ProjectItem, title: String?, details: String?, symbol: String?,
+                remindAt: Date? = nil) throws {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         var updated = items
         if let title { updated[index].content.title = title }
         if let details { updated[index].content.details = details }
         if let symbol { updated[index].content.symbol = symbol }
+        if let remindAt { updated[index].content.remindAt = remindAt }
         try persist(updated)
         items = updated
     }

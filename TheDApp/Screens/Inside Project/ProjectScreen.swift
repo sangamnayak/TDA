@@ -18,6 +18,7 @@ struct ProjectScreen: View {
     @State private var openedTodo: ProjectItem?
     @State private var openedStatus: ProjectItem?        // NEW
     @State private var noteToView: ProjectItem?
+    @State private var reminderToView: ProjectItem?
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: ItemKind = .status
 
@@ -62,6 +63,10 @@ struct ProjectScreen: View {
         // Note: all details
         .sheet(item: $noteToView) { item in
             NoteDetailView(item: item)
+        }
+        // Reminder: all details
+        .sheet(item: $reminderToView) { item in
+            ReminderDetailView(item: item)
         }
         // Unfinished tasks from earlier days move into today's list
         .onAppear { todo.rollOver() }
@@ -141,6 +146,8 @@ struct ProjectScreen: View {
             let list = data.items(of: tab)
             if list.isEmpty {
                 tabEmptyState
+            } else if tab == .reminder {
+                reminderList(list)
             } else {
                 itemList(list)
             }
@@ -225,30 +232,51 @@ struct ProjectScreen: View {
         ScrollView {
             LazyVStack(spacing: 12) {
                 ForEach(list) { item in
-                    ItemCard(
-                        item: item,
-                        onEdit: { itemToEdit = item },
-                        onDelete: {
-                            itemToDelete = item
-                            deletePassword = ""
-                            showDeleteAlert = true
-                        }
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 16))
-                    .onTapGesture {
-                        switch item.kind {
-                        case .todo:     openedTodo = item
-                        case .status:   openedStatus = item
-                        case .note:     noteToView = item
-                        case .reminder: break
-                        }
-                    }
-                    .accessibilityAddTraits(item.kind == .reminder ? [] : .isButton)
-                    .accessibilityAddTraits(item.kind == .todo ? .isButton : [])
+                    itemCard(item)
                 }
             }
             .padding()
         }
+    }
+
+    /// Reminders: an "Up next" widget on top, then every reminder with the nearest
+    /// date and time first. Re-sorted every minute so passed reminders drop down by themselves.
+    private func reminderList(_ list: [ProjectItem]) -> some View {
+        TimelineView(.everyMinute) { context in
+            let sorted = list.sortedByReminder(now: context.date)
+            let upcoming = sorted.filter { $0.reminderDate >= context.date }
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    UpcomingReminderCard(reminders: upcoming) { reminderToView = $0 }
+                    ForEach(sorted) { item in
+                        itemCard(item)
+                    }
+                }
+                .padding()
+            }
+        }
+    }
+
+    private func itemCard(_ item: ProjectItem) -> some View {
+        ItemCard(
+            item: item,
+            onEdit: { itemToEdit = item },
+            onDelete: {
+                itemToDelete = item
+                deletePassword = ""
+                showDeleteAlert = true
+            }
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 16))
+        .onTapGesture {
+            switch item.kind {
+            case .todo:     openedTodo = item
+            case .status:   openedStatus = item
+            case .note:     noteToView = item
+            case .reminder: reminderToView = item
+            }
+        }
+        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - Actions
@@ -280,8 +308,7 @@ private struct ItemCard: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 if item.kind == .reminder {
-                    Text(item.content.createdAt.formatted(
-                        .dateTime.weekday(.wide).day().month(.abbreviated).year().hour().minute()))
+                    Label(item.reminderDate.reminderLabel, systemImage: "bell")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
