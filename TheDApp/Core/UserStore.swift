@@ -51,6 +51,7 @@ enum UserStore {
 
     /// Wipes everything this app has stored (profile and all future data).
     static func eraseAll() {
+        WidgetShare.removeAll()                     // the widget's copy goes too
         guard let bundleID = Bundle.main.bundleIdentifier else { return }
         let seen = hasSeenIntro
         defaults.removePersistentDomain(forName: bundleID)

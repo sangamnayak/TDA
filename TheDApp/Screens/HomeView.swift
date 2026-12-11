@@ -170,6 +170,7 @@ struct HomeView: View {
             ProjectDataStore.eraseAll(for: project.id)   // NEW: remove this project's encrypted data too
             ToDoDataStore.eraseAll(for: project.id)      // NEW: and its To Do lists and tasks
             StatusDataStore.eraseAll(for: project.id)
+            WidgetShare.remove(projectID: project.id)    // and its widget copy
             store.delete(project)
         } else {
             showWrongPassword = true

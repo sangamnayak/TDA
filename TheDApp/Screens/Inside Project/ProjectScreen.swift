@@ -19,6 +19,9 @@ struct ProjectScreen: View {
     @State private var openedStatus: ProjectItem?        // NEW
     @State private var noteToView: ProjectItem?
     @State private var reminderToView: ProjectItem?
+    @State private var widgetShareOn: Bool
+    @State private var showWidgetAlert = false
+    @State private var showWidgetSetupError = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: ItemKind = .status
 
@@ -36,6 +39,7 @@ struct ProjectScreen: View {
         _data = State(initialValue: ProjectDataStore(projectID: unlocked.project.id, key: unlocked.key))
         _todo = State(initialValue: ToDoDataStore(projectID: unlocked.project.id, key: unlocked.key))
         _statusStore = State(initialValue: StatusDataStore(projectID: unlocked.project.id, key: unlocked.key))
+        _widgetShareOn = State(initialValue: WidgetShare.isEnabled(for: unlocked.project.id))
     }
 
     var body: some View {
@@ -68,8 +72,32 @@ struct ProjectScreen: View {
         .sheet(item: $reminderToView) { item in
             ReminderDetailView(item: item)
         }
+        // Home-screen widget: asks first, shares nothing until the user allows it
+        .alert("Show on home-screen widget?", isPresented: $showWidgetAlert) {
+            Button("Allow") {
+                guard WidgetShare.canShare() else {
+                    showWidgetSetupError = true
+                    return
+                }
+                widgetShareOn = true
+                WidgetShare.setEnabled(true, for: project.id)
+                syncWidget(force: true)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The title and time of your upcoming reminders in this project will be saved in a separate encrypted copy so the widget can show them. Descriptions are never shared. Anyone who can see your home screen may see them. You can turn this off any time and the copy is deleted.")
+        }
+        .alert("Widget isn't set up", isPresented: $showWidgetSetupError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Nothing was shared. In Xcode, add App Groups (group.raxmice.in.TheDApp) and Keychain Sharing to both the app and the widget targets, then try again.")
+        }
+        .onChange(of: data.items) { _, _ in syncWidget() }
         // Unfinished tasks from earlier days move into today's list
-        .onAppear { todo.rollOver() }
+        .onAppear {
+            todo.rollOver()
+            syncWidget()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in todo.rollOver() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { todo.rollOver() }
@@ -248,6 +276,13 @@ struct ProjectScreen: View {
             ScrollView {
                 LazyVStack(spacing: 12) {
                     UpcomingReminderCard(reminders: upcoming) { reminderToView = $0 }
+                    Toggle(isOn: widgetToggle) {
+                        Label("Show on home-screen widget", systemImage: "rectangle.on.rectangle")
+                            .font(.subheadline)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                     ForEach(sorted) { item in
                         itemCard(item)
                     }
@@ -277,6 +312,37 @@ struct ProjectScreen: View {
             }
         }
         .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - Widget
+
+    /// Turning it on asks first; turning it off removes the shared copy right away.
+    private var widgetToggle: Binding<Bool> {
+        Binding(
+            get: { widgetShareOn },
+            set: { on in
+                if on {
+                    showWidgetAlert = true
+                } else {
+                    widgetShareOn = false
+                    WidgetShare.remove(projectID: project.id)
+                }
+            }
+        )
+    }
+
+    /// Saves the next upcoming reminders for the widget, only if the user allowed it.
+    /// `force` is used right after the user taps Allow, before the switch state has settled.
+    private func syncWidget(force: Bool = false) {
+        guard widgetShareOn || force else { return }
+        let now = Date()
+        let upcoming = data.items(of: .reminder)
+            .filter { $0.reminderDate > now }
+            .sortedByReminder(now: now)
+            .prefix(10)
+            .map { WidgetReminder(id: $0.id, projectID: project.id,
+                                  title: $0.content.title, due: $0.reminderDate) }
+        WidgetShare.replace(projectID: project.id, with: Array(upcoming))
     }
 
     // MARK: - Actions
