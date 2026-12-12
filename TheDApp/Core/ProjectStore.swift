@@ -63,6 +63,12 @@ final class ProjectStore {
         save()
     }
 
+    /// Adds a project restored from an export file (its data is written by ProjectTransfer).
+    func importProject(_ project: Project) {
+        projects.append(project)
+        save()
+    }
+
     func delete(_ project: Project) {
         projects.removeAll { $0.id == project.id }
         save()

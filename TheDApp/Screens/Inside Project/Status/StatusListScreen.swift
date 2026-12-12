@@ -16,6 +16,9 @@ struct StatusListScreen: View {
 
     @State private var showCreate = false
     @State private var entryToView: StatusEntry?
+    @State private var entryToEdit: StatusEntry?
+    @State private var entryToDelete: StatusEntry?
+    @State private var showDeleteAlert = false
 
     private var entries: [StatusEntry] { store.entries(for: statusItem.id) }
 
@@ -34,6 +37,15 @@ struct StatusListScreen: View {
         }
         .sheet(item: $entryToView) { entry in
             StatusEntryDetailView(entry: entry)
+        }
+        .sheet(item: $entryToEdit) { entry in
+            EditStatusEntryView(store: store, entry: entry)
+        }
+        .alert("Delete this item?", isPresented: $showDeleteAlert, presenting: entryToDelete) { entry in
+            Button("Delete", role: .destructive) { store.deleteEntry(entry) }
+            Button("Cancel", role: .cancel) {}
+        } message: { entry in
+            Text("“\(entry.title)” will be permanently deleted. This can't be undone.")
         }
     }
 
@@ -86,7 +98,12 @@ struct StatusListScreen: View {
                 ForEach(entries) { entry in
                     StatusEntryCard(
                         entry: entry,
-                        onToggle: { store.setChecked(entry, checked: entry.checkedAt == nil) }
+                        onToggle: { store.setChecked(entry, checked: entry.checkedAt == nil) },
+                        onEdit: { entryToEdit = entry },
+                        onDelete: {
+                            entryToDelete = entry
+                            showDeleteAlert = true
+                        }
                     )
                     .contentShape(RoundedRectangle(cornerRadius: 16))
                     .onTapGesture { entryToView = entry }
@@ -101,6 +118,8 @@ struct StatusListScreen: View {
 private struct StatusEntryCard: View {
     let entry: StatusEntry
     let onToggle: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
 
     private var isChecked: Bool { entry.checkedAt != nil }
 
@@ -108,6 +127,7 @@ private struct StatusEntryCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(entry.title)
                 .font(.headline)
+                .padding(.trailing, 36)      // room for the ⋯ menu
 
             Text(entry.details)
                 .font(.subheadline)
@@ -159,5 +179,17 @@ private struct StatusEntryCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(alignment: .topTrailing) {
+            Menu {
+                Button("Edit", systemImage: "pencil", action: onEdit)
+                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+        }
     }
 }

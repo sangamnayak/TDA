@@ -268,8 +268,8 @@ final class ToDoDataStore {
 
     // MARK: Encrypted persistence
 
-    private static func listsKey(_ id: UUID) -> String { "projectTodoLists.\(id.uuidString)" }
-    private static func tasksKey(_ id: UUID) -> String { "projectTodoTasks.\(id.uuidString)" }
+    static func listsKey(_ id: UUID) -> String { "projectTodoLists.\(id.uuidString)" }
+    static func tasksKey(_ id: UUID) -> String { "projectTodoTasks.\(id.uuidString)" }
 
     private func write<T: Encodable & Identifiable>(_ values: [T], to storageKey: String) throws where T.ID == UUID {
         do {

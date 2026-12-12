@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
     @Environment(AppSession.self) private var session
@@ -20,6 +21,27 @@ struct HomeView: View {
     @State private var showWrongKey = false
     @State private var openedProject: UnlockedProject?
 
+    // Export: ask for the project key, then save the encrypted file
+    @State private var projectToExport: Project?
+    @State private var showExportKeyAlert = false
+    @State private var exportKey = ""
+    @State private var showWrongExportKey = false
+    @State private var exportDocument = ProjectExportDocument()
+    @State private var exportFileName = "Project"
+    @State private var showExporter = false
+
+    // Import: pick the file, then ask for the key it was exported with
+    @State private var showImporter = false
+    @State private var pendingImportFile: Data?
+    @State private var showImportKeyAlert = false
+    @State private var importKey = ""
+    @State private var showWrongImportKey = false
+
+    // One alert for plain messages (success and errors)
+    @State private var infoTitle = ""
+    @State private var infoMessage = ""
+    @State private var showInfo = false
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -30,14 +52,25 @@ struct HomeView: View {
                 projectList
             }
 
-            Button { showCreateProject = true } label: {
-                Text("Create New Project")
-                    .fontWeight(.semibold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            VStack(spacing: 10) {
+                Button { showCreateProject = true } label: {
+                    Text("Create New Project")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                Button { showImporter = true } label: {
+                    Label("Import Project", systemImage: "square.and.arrow.down")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
             .padding()
         }
         .sheet(isPresented: $showEditProfile) { EditProfileView() }
@@ -74,6 +107,57 @@ struct HomeView: View {
         // NEW: the Project screen
         .fullScreenCover(item: $openedProject) { unlocked in
             ProjectScreen(unlocked: unlocked, projectStore: store)
+        }
+        // Export
+        .alert("Export Project", isPresented: $showExportKeyAlert, presenting: projectToExport) { project in
+            SecureField("Encryption key", text: $exportKey)
+            Button("Export") { exportProject(project) }
+            Button("Cancel", role: .cancel) { exportKey = "" }
+        } message: { project in
+            Text("Enter the encryption key of “\(project.name)”. The file is encrypted with it, and you'll need the same key to import it again.")
+        }
+        .alert("Incorrect encryption key", isPresented: $showWrongExportKey) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The project was not exported.")
+        }
+        .fileExporter(isPresented: $showExporter,
+                      document: exportDocument,
+                      contentType: ProjectTransfer.fileType,
+                      defaultFilename: exportFileName) { result in
+            switch result {
+            case .success:
+                presentInfo("Exported", "Keep the file and the encryption key safe. You need both to get this project back.")
+            case .failure(let error):
+                presentInfo("Export failed", error.localizedDescription)
+            }
+        }
+        // Import
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.data]) { result in
+            handlePickedFile(result)
+        }
+        .alert("Import Project", isPresented: $showImportKeyAlert) {
+            SecureField("Encryption key", text: $importKey)
+            Button("Import") { importProject() }
+            Button("Cancel", role: .cancel) {
+                pendingImportFile = nil
+                importKey = ""
+            }
+        } message: {
+            Text("Enter the encryption key this project was exported with.")
+        }
+        .alert("Incorrect encryption key", isPresented: $showWrongImportKey) {
+            Button("Try Again") {
+                DispatchQueue.main.async { showImportKeyAlert = true }
+            }
+            Button("Cancel", role: .cancel) { pendingImportFile = nil }
+        } message: {
+            Text("That key can't open this file.")
+        }
+        .alert(infoTitle, isPresented: $showInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(infoMessage)
         }
     }
 
@@ -143,6 +227,11 @@ struct HomeView: View {
                     ProjectCard(
                         project: project,
                         onEdit: { projectToEdit = project },
+                        onExport: {
+                            projectToExport = project
+                            exportKey = ""
+                            showExportKeyAlert = true
+                        },
                         onDelete: {
                             projectToDelete = project
                             deletePassword = ""
@@ -178,6 +267,62 @@ struct HomeView: View {
         deletePassword = ""
     }
 
+    private func presentInfo(_ title: String, _ message: String) {
+        infoTitle = title
+        infoMessage = message
+        showInfo = true
+    }
+
+    /// The key is checked first, then the project and all its data are sealed into one file.
+    private func exportProject(_ project: Project) {
+        defer { exportKey = "" }
+        guard store.verifyKey(exportKey, for: project) else {
+            showWrongExportKey = true
+            return
+        }
+        do {
+            exportDocument = ProjectExportDocument(data: try ProjectTransfer.export(project: project, keyText: exportKey))
+            exportFileName = ProjectTransfer.fileName(for: project)
+            // Let the key alert finish closing before the file dialog opens.
+            DispatchQueue.main.async { showExporter = true }
+        } catch {
+            presentInfo("Export failed", error.localizedDescription)
+        }
+    }
+
+    private func handlePickedFile(_ result: Result<URL, Error>) {
+        switch result {
+        case .failure(let error):
+            presentInfo("Couldn't open the file", error.localizedDescription)
+        case .success(let url):
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+
+            guard let data = try? Data(contentsOf: url), ProjectTransfer.isProjectFile(data) else {
+                presentInfo("Not a project file", ProjectTransferError.notAProjectFile.localizedDescription)
+                return
+            }
+            pendingImportFile = data
+            importKey = ""
+            DispatchQueue.main.async { showImportKeyAlert = true }
+        }
+    }
+
+    private func importProject() {
+        defer { importKey = "" }
+        guard let file = pendingImportFile else { return }
+        do {
+            let project = try ProjectTransfer.importProject(file: file, keyText: importKey, into: store)
+            pendingImportFile = nil
+            presentInfo("Project imported", "“\(project.name)” is back. Open it with the same encryption key.")
+        } catch ProjectTransferError.wrongKey {
+            showWrongImportKey = true
+        } catch {
+            pendingImportFile = nil
+            presentInfo("Import failed", error.localizedDescription)
+        }
+    }
+
     // NEW: the key is right only if it decrypts the project's encrypted name
     private func openProject(_ project: Project) {
         if store.verifyKey(openKey, for: project) {
@@ -193,6 +338,7 @@ struct HomeView: View {
 private struct ProjectCard: View {
     let project: Project
     let onEdit: () -> Void
+    let onExport: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -220,6 +366,7 @@ private struct ProjectCard: View {
         .overlay(alignment: .topTrailing) {
             Menu {
                 Button("Edit", systemImage: "pencil", action: onEdit)
+                Button("Export", systemImage: "square.and.arrow.up", action: onExport)
                 Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
             } label: {
                 Image(systemName: "ellipsis")

@@ -203,7 +203,7 @@ final class ProjectDataStore {
 
     // MARK: - Persistence (UserDefaults, encrypted)
 
-    private static func storageKey(for projectID: UUID) -> String {
+    static func storageKey(for projectID: UUID) -> String {
         "projectData.\(projectID.uuidString)"
     }
 

@@ -66,6 +66,23 @@ final class StatusDataStore {
         entries = updated
     }
 
+    /// Only non-nil fields are changed.
+    func updateEntry(_ entry: StatusEntry, title: String?, details: String?, points: [String]?) throws {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        var updated = entries
+        if let title { updated[index].title = title }
+        if let details { updated[index].details = details }
+        if let points { updated[index].points = points }
+        try write(updated)
+        entries = updated
+    }
+
+    func deleteEntry(_ entry: StatusEntry) {
+        let updated = entries.filter { $0.id != entry.id }
+        guard (try? write(updated)) != nil else { return }
+        entries = updated
+    }
+
     /// Ticking stores the current date and time; unticking clears it.
     func setChecked(_ entry: StatusEntry, checked: Bool) {
         guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
@@ -90,7 +107,7 @@ final class StatusDataStore {
 
     // MARK: Encrypted persistence
 
-    private static func storageKey(_ id: UUID) -> String { "projectStatusEntries.\(id.uuidString)" }
+    static func storageKey(_ id: UUID) -> String { "projectStatusEntries.\(id.uuidString)" }
 
     private func write(_ values: [StatusEntry]) throws {
         do {

@@ -88,32 +88,7 @@ struct CreateStatusEntryView: View {
 
         case .points:
             question("Add points", subtitle: "Optional. Add as many points as you like, in any order.") {
-                HStack(spacing: 10) {
-                    TextField("Write a point", text: $pointDraft)
-                        .itemInputStyle()
-                        .submitLabel(.done)
-                        .onSubmit(addPoint)
-
-                    Button(action: addPoint) {
-                        Image(systemName: "plus.circle.fill").font(.title)
-                    }
-                    .disabled(pointDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Add point")
-                }
-
-                ForEach(Array(points.enumerated()), id: \.offset) { index, point in
-                    HStack(alignment: .top, spacing: 10) {
-                        Text("•")
-                        Text(point)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { points.remove(at: index) } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Remove point")
-                    }
-                }
+                StatusPointsEditor(points: $points, draft: $pointDraft)
             }
         }
     }
@@ -128,13 +103,6 @@ struct CreateStatusEntryView: View {
     }
 
     // MARK: - Actions
-
-    private func addPoint() {
-        let text = pointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        points.append(text)
-        pointDraft = ""
-    }
 
     private func next() {
         errorMessage = nil
@@ -154,7 +122,7 @@ struct CreateStatusEntryView: View {
 
         case .points:
             // Anything typed but not yet added with + is included.
-            addPoint()
+            appendPoint(&pointDraft, to: &points)
             do {
                 try store.addEntry(statusID: statusItem.id,
                                    title: title.trimmingCharacters(in: .whitespacesAndNewlines),
