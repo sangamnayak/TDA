@@ -165,9 +165,11 @@ struct CreateItemView: View {
                              details: details.trimmingCharacters(in: .whitespacesAndNewlines),
                              symbol: symbol,
                              remindAt: kind == .reminder ? remindAt : nil)
+                Haptics.adding()
                 onAdded()
                 dismiss()
             } catch {
+                Haptics.wrong()
                 errorMessage = error.localizedDescription
             }
         }

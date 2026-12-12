@@ -2,14 +2,6 @@
 //  StatusPointsEditor.swift
 //  TheDApp
 //
-//  Created by Sangam Nayak on 12/12/26.
-//
-
-
-//
-//  StatusPointsEditor.swift
-//  TheDApp
-//
 //  The "add points" box shared by the create and edit screens:
 //  a text field with a + button, and the list of points added so far.
 //
@@ -75,6 +67,7 @@ struct StatusPointsEditor: View {
 
     private func add() {
         guard appendPoint(&draft, to: &points) else { return }
+        Haptics.selection()
 
         // Start with a fresh, empty box and keep the keyboard open for the next point.
         fieldID += 1

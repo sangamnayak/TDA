@@ -123,6 +123,7 @@ struct EditItemView: View {
 
     private func apply() {
         guard verifyKey(keyEntry) else {
+            Haptics.wrong()
             errorMessage = ProjectError.wrongKey.localizedDescription
             keyEntry = ""
             return
@@ -135,8 +136,10 @@ struct EditItemView: View {
                 symbol: editSymbol ? symbol : nil,
                 remindAt: editWhen ? remindAt : nil
             )
+            Haptics.right()
             dismiss()
         } catch {
+            Haptics.wrong()
             errorMessage = error.localizedDescription
         }
         keyEntry = ""

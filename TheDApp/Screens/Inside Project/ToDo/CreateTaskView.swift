@@ -127,8 +127,10 @@ struct CreateTaskView: View {
                                  title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                                  details: details.trimmingCharacters(in: .whitespacesAndNewlines),
                                  priority: priority)
+                Haptics.adding()
                 dismiss()
             } catch {
+                Haptics.wrong()
                 errorMessage = error.localizedDescription
             }
         }

@@ -98,7 +98,11 @@ struct StatusListScreen: View {
                 ForEach(entries) { entry in
                     StatusEntryCard(
                         entry: entry,
-                        onToggle: { store.setChecked(entry, checked: entry.checkedAt == nil) },
+                        onToggle: {
+                            // Checking feels like a small celebration, unchecking like a letdown.
+                            if entry.checkedAt == nil { Haptics.completed() } else { Haptics.unchecked() }
+                            store.setChecked(entry, checked: entry.checkedAt == nil)
+                        },
                         onEdit: { entryToEdit = entry },
                         onDelete: {
                             entryToDelete = entry

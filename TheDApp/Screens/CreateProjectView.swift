@@ -143,8 +143,10 @@ struct CreateProjectView: View {
                 try store.add(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                               details: details.trimmingCharacters(in: .whitespacesAndNewlines),
                               symbol: symbol, keyText: keyText)
+                Haptics.adding()
                 dismiss()
             } catch {
+                Haptics.wrong()
                 errorMessage = "Couldn't create the project. Please try again."
             }
         }

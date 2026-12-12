@@ -108,7 +108,10 @@ struct TaskScreen: View {
     private var tabBar: some View {
         HStack {
             ForEach(TaskTab.allCases) { item in
-                Button { tab = item } label: {
+                Button {
+                    if tab != item { Haptics.selection() }
+                    tab = item
+                } label: {
                     VStack(spacing: 4) {
                         Image(systemName: item.icon).font(.title3)
                         Text(item.title).font(.caption2)
@@ -146,7 +149,11 @@ struct TaskScreen: View {
                 ForEach(visibleTasks) { task in
                     TaskCard(
                         task: task,
-                        onToggle: { todo.setDone(task, done: !task.isDone) },
+                        onToggle: {
+                            // Checking feels like a small celebration, unchecking like a letdown.
+                            if task.isDone { Haptics.unchecked() } else { Haptics.completed() }
+                            todo.setDone(task, done: !task.isDone)
+                        },
                         onEdit: { taskToEdit = task },
                         onDelete: {
                             taskToDelete = task

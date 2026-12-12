@@ -60,7 +60,9 @@ struct LoginView: View {
         errorMessage = nil
         do {
             try session.login(userID: userID, password: password)
+            Haptics.right()
         } catch {
+            Haptics.wrong()
             errorMessage = error.localizedDescription
         }
     }

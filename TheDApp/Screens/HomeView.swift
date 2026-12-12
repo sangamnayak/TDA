@@ -256,12 +256,14 @@ struct HomeView: View {
 
     private func confirmDelete(_ project: Project) {
         if session.verifyPassword(deletePassword) {
+            Haptics.right()
             ProjectDataStore.eraseAll(for: project.id)   // NEW: remove this project's encrypted data too
             ToDoDataStore.eraseAll(for: project.id)      // NEW: and its To Do lists and tasks
             StatusDataStore.eraseAll(for: project.id)
             WidgetShare.remove(projectID: project.id)    // and its widget copy
             store.delete(project)
         } else {
+            Haptics.wrong()
             showWrongPassword = true
         }
         deletePassword = ""
@@ -277,9 +279,11 @@ struct HomeView: View {
     private func exportProject(_ project: Project) {
         defer { exportKey = "" }
         guard store.verifyKey(exportKey, for: project) else {
+            Haptics.wrong()
             showWrongExportKey = true
             return
         }
+        Haptics.right()
         do {
             exportDocument = ProjectExportDocument(data: try ProjectTransfer.export(project: project, keyText: exportKey))
             exportFileName = ProjectTransfer.fileName(for: project)
@@ -314,10 +318,13 @@ struct HomeView: View {
         do {
             let project = try ProjectTransfer.importProject(file: file, keyText: importKey, into: store)
             pendingImportFile = nil
+            Haptics.adding()
             presentInfo("Project imported", "“\(project.name)” is back. Open it with the same encryption key.")
         } catch ProjectTransferError.wrongKey {
+            Haptics.wrong()
             showWrongImportKey = true
         } catch {
+            Haptics.wrong()
             pendingImportFile = nil
             presentInfo("Import failed", error.localizedDescription)
         }
@@ -327,8 +334,10 @@ struct HomeView: View {
     private func openProject(_ project: Project) {
         if store.verifyKey(openKey, for: project) {
             let key = CryptoManager.symmetricKey(from: openKey, salt: project.keySalt)
+            Haptics.right()
             openedProject = UnlockedProject(project: project, key: key)
         } else {
+            Haptics.wrong()
             showWrongKey = true
         }
         openKey = ""

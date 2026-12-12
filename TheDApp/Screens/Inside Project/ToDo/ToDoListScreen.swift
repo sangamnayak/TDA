@@ -116,7 +116,9 @@ struct ToDoListScreen: View {
     private func addList() {
         do {
             try todo.addList(todoID: todoItem.id)
+            Haptics.adding()
         } catch {
+            Haptics.wrong()
             errorText = error.localizedDescription
         }
     }

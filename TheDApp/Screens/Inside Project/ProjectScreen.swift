@@ -147,16 +147,31 @@ struct ProjectScreen: View {
         .background(.bar)
     }
 
+    /// An empty project shows every tab. Once it has any data, only the tabs that
+    /// have at least one item stay; the + menu still adds to every type.
+    private var visibleKinds: [ItemKind] {
+        guard !data.items.isEmpty else { return ItemKind.allCases }
+        return ItemKind.allCases.filter { kind in data.items.contains { $0.kind == kind } }
+    }
+
+    /// The selected tab, or the first visible one if the selected tab just ran out of items.
+    private var currentTab: ItemKind {
+        visibleKinds.contains(tab) ? tab : (visibleKinds.first ?? tab)
+    }
+
     private var tabBar: some View {
         HStack {
-            ForEach(ItemKind.allCases) { kind in
-                Button { tab = kind } label: {
+            ForEach(visibleKinds) { kind in
+                Button {
+                    if currentTab != kind { Haptics.selection() }
+                    tab = kind
+                } label: {
                     VStack(spacing: 4) {
                         Image(systemName: kind.icon).font(.title3)
                         Text(kind.title).font(.caption2)
                     }
                     .frame(maxWidth: .infinity)
-                    .foregroundStyle(tab == kind ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(currentTab == kind ? Color.accentColor : Color.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -171,10 +186,10 @@ struct ProjectScreen: View {
         if data.items.isEmpty {
             overview
         } else {
-            let list = data.items(of: tab)
+            let list = data.items(of: currentTab)
             if list.isEmpty {
                 tabEmptyState
-            } else if tab == .reminder {
+            } else if currentTab == .reminder {
                 reminderList(list)
             } else {
                 itemList(list)
@@ -238,16 +253,16 @@ struct ProjectScreen: View {
     private var tabEmptyState: some View {
         VStack(spacing: 14) {
             Spacer()
-            Image(systemName: tab.icon)
+            Image(systemName: currentTab.icon)
                 .font(.system(size: 48))
                 .foregroundStyle(.secondary)
-            Text("No \(tab.title.lowercased()) yet")
+            Text("No \(currentTab.title.lowercased()) yet")
                 .font(.title3.weight(.semibold))
-            Text(tab.blurb)
+            Text(currentTab.blurb)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Add \(tab.singular)") { creatingKind = tab }
+            Button("Add \(currentTab.singular)") { creatingKind = currentTab }
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 4)
             Spacer()
@@ -349,10 +364,12 @@ struct ProjectScreen: View {
 
     private func confirmDelete(_ item: ProjectItem) {
         if session.verifyPassword(deletePassword) {
+            Haptics.right()
             if item.kind == .todo { todo.deleteAll(forTodo: item.id) }   // its lists and tasks go too
             if item.kind == .status { statusStore.deleteAll(forStatus: item.id) }   // its items go too
             data.delete(item)
         } else {
+            Haptics.wrong()
             showWrongPassword = true
         }
         deletePassword = ""

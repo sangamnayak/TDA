@@ -112,8 +112,10 @@ struct EditProjectView: View {
                 symbol: editSymbol ? symbol : nil,
                 keyText: keyEntry
             )
+            Haptics.right()
             dismiss()
         } catch {
+            Haptics.wrong()
             errorMessage = error.localizedDescription
         }
         keyEntry = ""

@@ -129,8 +129,10 @@ struct EditProfileView: View {
 
         do {
             try session.updateProfile(changes, currentPassword: passwordEntry)
+            Haptics.right()
             dismiss()
         } catch {
+            Haptics.wrong()
             errorMessage = error.localizedDescription
         }
         passwordEntry = ""

@@ -128,8 +128,10 @@ struct CreateStatusEntryView: View {
                                    title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                                    details: details.trimmingCharacters(in: .whitespacesAndNewlines),
                                    points: points)
+                Haptics.adding()
                 dismiss()
             } catch {
+                Haptics.wrong()
                 errorMessage = error.localizedDescription
             }
         }
