@@ -73,6 +73,7 @@ enum WidgetShare {
         ]
         SecItemDelete(query as CFDictionary)
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: "TheDAppPagerWidget")
     }
 
     // MARK: - Reading (app and widget)
@@ -136,6 +137,7 @@ enum WidgetShare {
             }
         }
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: "TheDAppPagerWidget")
         return true
     }
 

@@ -2,14 +2,6 @@
 //  TDEditorView.swift
 //  TheDApp
 //
-//  Created by sangam nayak on 13/12/26.
-//
-
-
-//
-//  TDEditorView.swift
-//  TheDApp
-//
 //  Create or edit one to-do: title, notes, list, due date and time, priority,
 //  repeat, flag and subtasks.
 //

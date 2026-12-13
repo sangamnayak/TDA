@@ -2,14 +2,6 @@
 //  ToDoModuleView.swift
 //  TheDApp
 //
-//  Created by sangam nayak on 13/12/26.
-//
-
-
-//
-//  ToDoModuleView.swift
-//  TheDApp
-//
 //  The To Do List module: lists, smart filters (All, Today, Upcoming, Overdue, Flagged, Done),
 //  search, sorting, progress, swipe actions and an editor for every to-do.
 //
@@ -43,6 +35,7 @@ struct ToDoModuleView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            widgetWarning
             searchField
             filterChips
             listChips
@@ -124,6 +117,20 @@ struct ToDoModuleView: View {
         .font(.title3)
         .padding()
         .background(.bar)
+    }
+
+    /// Shown when the widget can't possibly see the to-dos (the App Group is missing on the app target).
+    @ViewBuilder
+    private var widgetWarning: some View {
+        if !TDFile.isSharedWithWidget {
+            Label("The widget can't see your to-dos. Add the App Group to the app target in Xcode.",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.top, 8)
+        }
     }
 
     private var searchField: some View {
@@ -407,7 +414,7 @@ private struct TDRow: View {
                 }
                 .font(.caption)
 
-                if !item.subtasks.isEmpty && !item.isDone {
+                if !item.subtasks.isEmpty {
                     ForEach(item.subtasks) { subtask in
                         Button { onToggleSubtask(subtask.id) } label: {
                             HStack(spacing: 6) {

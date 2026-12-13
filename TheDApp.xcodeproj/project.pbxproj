@@ -63,6 +63,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				"Screens/Inside Project/Reminders/WidgetShare.swift",
+				"Screens/Inside ToDoList/TodoShared.swift",
 			);
 			target = 4ECCC52530CBBA1600BCBADF /* TheDAppWidgetExtension */;
 		};

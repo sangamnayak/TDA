@@ -1,12 +1,4 @@
 //
-//  TDFilter.swift
-//  TheDApp
-//
-//  Created by sangam nayak on 13/12/26.
-//
-
-
-//
 //  TDStore.swift
 //  TheDApp
 //

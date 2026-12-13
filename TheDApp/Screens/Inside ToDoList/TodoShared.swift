@@ -1,12 +1,4 @@
 //
-//  TDPriority.swift
-//  TheDApp
-//
-//  Created by sangam nayak on 13/12/26.
-//
-
-
-//
 //  TodoShared.swift
 //  TheDApp
 //
@@ -120,6 +112,9 @@ struct TDPayload: Codable {
 // MARK: - File
 
 enum TDFile {
+    /// The To Do widget. (The Reminders widget uses WidgetShare.widgetKind.)
+    static let widgetKind = "TodoListWidget"
+
     private static let fileName = "todolist.json"
 
     private static var url: URL {
@@ -130,6 +125,28 @@ enum TDFile {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         return support.appendingPathComponent(fileName)
+    }
+
+    /// Why the widget has (or hasn't) got to-dos. Lets the widget say what is wrong instead of just "empty".
+    enum Status {
+        case ok(TDPayload)
+        case noGroup        // App Group missing on this target (or name mismatch)
+        case noFile         // nothing saved yet
+        case unreadable     // file exists but can't be decoded
+    }
+
+    /// False means the file lives in the app's private folder, which the widget can't read.
+    static var isSharedWithWidget: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetShare.appGroup) != nil
+    }
+
+    static func status() -> Status {
+        guard isSharedWithWidget else { return .noGroup }
+        guard let data = try? Data(contentsOf: url) else { return .noFile }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let payload = try? decoder.decode(TDPayload.self, from: data) else { return .unreadable }
+        return .ok(payload)
     }
 
     static func load() -> TDPayload {
@@ -154,7 +171,8 @@ enum TDFile {
         } catch {
             return false
         }
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetShare.widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: "TheDAppPagerWidget")
         return true
     }
 }
