@@ -15,7 +15,7 @@ struct RootView: View {
             switch session.stage {
             case .signUp: SignUpFlowView()
             case .login:  LoginView()
-            case .home:   HomeView()
+            case .home:   DashboardView()
             }
         }
         .environment(session)

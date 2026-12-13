@@ -3,9 +3,9 @@ import UniformTypeIdentifiers
 
 struct HomeView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var store = ProjectStore()
 
-    @State private var showEditProfile = false
     @State private var showCreateProject = false
     @State private var projectToEdit: Project?
 
@@ -73,7 +73,6 @@ struct HomeView: View {
             }
             .padding()
         }
-        .sheet(isPresented: $showEditProfile) { EditProfileView() }
         .sheet(isPresented: $showCreateProject) { CreateProjectView(store: store) }
         .sheet(item: $projectToEdit) { project in
             EditProjectView(store: store, project: project)
@@ -163,27 +162,20 @@ struct HomeView: View {
 
     // MARK: - Pieces
 
+    /// The Project module: a back button to the dashboard and the title.
+    /// (Edit profile and logout now live on the dashboard.)
     private var header: some View {
-        HStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.welcomeMessage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(session.userName)
-                    .font(.title3.weight(.semibold))
+        HStack(spacing: 14) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .fontWeight(.semibold)
             }
+            .accessibilityLabel("Back to dashboard")
+
+            Text("Projects")
+                .font(.title3.weight(.semibold))
 
             Spacer()
-
-            Button { showEditProfile = true } label: {
-                Image(systemName: "square.and.pencil")
-            }
-            .accessibilityLabel("Edit profile")
-
-            Button { session.logout() } label: {
-                Image(systemName: "rectangle.portrait.and.arrow.right")
-            }
-            .accessibilityLabel("Logout")
         }
         .font(.title3)
         .padding()
