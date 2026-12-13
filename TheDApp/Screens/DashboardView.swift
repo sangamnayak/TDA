@@ -1,12 +1,4 @@
 //
-//  AppModule.swift
-//  TheDApp
-//
-//  Created by sangam nayak on 13/12/26.
-//
-
-
-//
 //  DashboardView.swift
 //  TheDApp
 //
@@ -34,7 +26,7 @@ enum AppModule: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .project:     return "Keep your data organised in projects, each protected by its own encryption key."
-        case .todoList:    return "Plan your day and tick things off."
+        case .todoList:    return "Lists, due dates, priorities, subtasks and repeats, plus a home-screen widget."
         case .health:      return "Look after your health and track how you feel."
         case .routine:     return "Build the habits and daily routines you want to keep."
         case .bookWriting: return "Write your book, chapter by chapter."
@@ -61,7 +53,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var isAvailable: Bool { self == .project }
+    var isAvailable: Bool { self == .project || self == .todoList }
 }
 
 struct DashboardView: View {
@@ -69,6 +61,7 @@ struct DashboardView: View {
 
     @State private var showEditProfile = false
     @State private var showProjects = false
+    @State private var showToDoList = false
     @State private var comingSoonModule: AppModule?
 
     var body: some View {
@@ -90,6 +83,7 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $showEditProfile) { EditProfileView() }
         .fullScreenCover(isPresented: $showProjects) { HomeView() }
+        .fullScreenCover(isPresented: $showToDoList) { ToDoModuleView() }
         .alert("Coming soon", isPresented: comingSoonBinding, presenting: comingSoonModule) { _ in
             Button("OK", role: .cancel) {}
         } message: { module in
@@ -137,10 +131,10 @@ struct DashboardView: View {
 
     private func open(_ module: AppModule) {
         Haptics.selection()
-        if module == .project {
-            showProjects = true
-        } else {
-            comingSoonModule = module
+        switch module {
+        case .project:  showProjects = true
+        case .todoList: showToDoList = true
+        default:        comingSoonModule = module
         }
     }
 }
