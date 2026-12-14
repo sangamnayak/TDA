@@ -2,15 +2,8 @@
 //  Haptics.swift
 //  TheDApp
 //
-//  Created by Sangam Nayak on 12/12/26.
-//
-
-
-//
-//  Haptics.swift
-//  TheDApp
-//
 //  One place for every vibration in the app, so each kind of event always feels the same.
+//  Each call also plays its matching sound (see Sounds.swift).
 //
 //    selection()  a light tick: switching tabs, adding a point
 //    adding()     a long, rising buzz that ends with a firm tap: something was added or created
@@ -33,10 +26,12 @@ enum Haptics {
     // MARK: - Public
 
     static func selection() {
+        Sounds.selection()
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
     static func adding() {
+        Sounds.adding()
         play([
             buzz(at: 0, for: 0.45, intensity: 0.85, sharpness: 0.35),
             tap(at: 0.5, intensity: 1.0, sharpness: 0.8)
@@ -46,10 +41,12 @@ enum Haptics {
     }
 
     static func right() {
+        Sounds.right()
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     static func wrong() {
+        Sounds.wrong()
         play([
             tap(at: 0, intensity: 1.0, sharpness: 1.0),
             tap(at: 0.12, intensity: 1.0, sharpness: 1.0),
@@ -60,6 +57,7 @@ enum Haptics {
     }
 
     static func completed() {
+        Sounds.completed()
         play([
             tap(at: 0.00, intensity: 0.40, sharpness: 0.5),
             tap(at: 0.07, intensity: 0.60, sharpness: 0.6),
@@ -72,6 +70,7 @@ enum Haptics {
     }
 
     static func unchecked() {
+        Sounds.unchecked()
         play([
             tap(at: 0.00, intensity: 1.0, sharpness: 0.15),
             tap(at: 0.11, intensity: 0.7, sharpness: 0.15),

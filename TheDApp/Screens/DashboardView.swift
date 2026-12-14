@@ -93,6 +93,8 @@ struct DashboardView: View {
 
     // MARK: Pieces
 
+    @State private var soundOn = Sounds.isEnabled
+
     private var header: some View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 2) {
@@ -104,6 +106,15 @@ struct DashboardView: View {
             }
 
             Spacer()
+
+            Button {
+                soundOn.toggle()
+                Sounds.isEnabled = soundOn
+                if soundOn { Sounds.selection() }
+            } label: {
+                Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+            }
+            .accessibilityLabel(soundOn ? "Turn sounds off" : "Turn sounds on")
 
             Button { showEditProfile = true } label: {
                 Image(systemName: "square.and.pencil")
