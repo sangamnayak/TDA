@@ -26,6 +26,7 @@ struct ProjectScreen: View {
     @State private var tab: ItemKind = .status
 
     @State private var showSearch = false
+    @State private var showClaude = false
     @State private var creatingKind: ItemKind?
     @State private var itemToEdit: ProjectItem?
 
@@ -71,6 +72,10 @@ struct ProjectScreen: View {
         // Status: open its items
         .fullScreenCover(item: $openedStatus) { item in
             StatusListScreen(statusItem: item, store: statusStore)
+        }
+        // Claude: document creation
+        .fullScreenCover(isPresented: $showClaude) {
+            DocumentCreationScreen(data: data, todo: todo, status: statusStore)
         }
         // Note: all details
         .sheet(item: $noteToView) { item in
@@ -140,6 +145,12 @@ struct ProjectScreen: View {
 
             Spacer()
 
+            Button { showClaude = true } label: {
+                Image(systemName: "sparkles")
+                    .fontWeight(.semibold)
+            }
+            .accessibilityLabel("Claude")
+            
             Button { showSearch = true } label: {
                 Image(systemName: "magnifyingglass")
                     .fontWeight(.semibold)
