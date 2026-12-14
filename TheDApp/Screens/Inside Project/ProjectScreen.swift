@@ -25,6 +25,7 @@ struct ProjectScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: ItemKind = .status
 
+    @State private var showSearch = false
     @State private var creatingKind: ItemKind?
     @State private var itemToEdit: ProjectItem?
 
@@ -47,6 +48,13 @@ struct ProjectScreen: View {
             header
             content
             tabBar
+        }
+        .sheet(isPresented: $showSearch) {
+            ProjectSearchView(data: data, todo: todo, status: statusStore) { item in
+                // Close the search first, then open the result once the sheet is gone.
+                showSearch = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { openItem(item) }
+            }
         }
         .sheet(item: $creatingKind) { kind in
             CreateItemView(kind: kind, data: data, onAdded: { tab = kind })
@@ -131,6 +139,12 @@ struct ProjectScreen: View {
                 .lineLimit(1)
 
             Spacer()
+
+            Button { showSearch = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .fontWeight(.semibold)
+            }
+            .accessibilityLabel("Search")
 
             Menu {
                 ForEach(ItemKind.allCases) { kind in
@@ -318,15 +332,18 @@ struct ProjectScreen: View {
             }
         )
         .contentShape(RoundedRectangle(cornerRadius: 16))
-        .onTapGesture {
-            switch item.kind {
-            case .todo:     openedTodo = item
-            case .status:   openedStatus = item
-            case .note:     noteToView = item
-            case .reminder: reminderToView = item
-            }
-        }
+        .onTapGesture { openItem(item) }
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// What tapping a card does; search results use it too.
+    private func openItem(_ item: ProjectItem) {
+        switch item.kind {
+        case .todo:     openedTodo = item
+        case .status:   openedStatus = item
+        case .note:     noteToView = item
+        case .reminder: reminderToView = item
+        }
     }
 
     // MARK: - Widget
