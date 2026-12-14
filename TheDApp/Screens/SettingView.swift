@@ -13,6 +13,11 @@ enum AppSettings {
     static let hapticsKey = "appHapticsEnabled"
     static let soundsKey = "appSoundsEnabled"
     static let hideEmptyTabsKey = "appHideEmptyTabs"
+    static let hiddenModulesKey = "appHiddenModules"      // comma-separated AppModule ids
+
+    static func hiddenModules(from raw: String) -> Set<String> {
+        Set(raw.split(separator: ",").map(String.init))
+    }
 
     static var haptics: Bool { UserDefaults.standard.object(forKey: hapticsKey) as? Bool ?? true }
     static var hideEmptyTabs: Bool { UserDefaults.standard.object(forKey: hideEmptyTabsKey) as? Bool ?? true }
@@ -24,6 +29,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.hapticsKey) private var haptics = true
     @AppStorage(AppSettings.soundsKey) private var sounds = true
     @AppStorage(AppSettings.hideEmptyTabsKey) private var hideEmptyTabs = true
+    @AppStorage(AppSettings.hiddenModulesKey) private var hiddenModules = ""
 
     var body: some View {
         NavigationStack {
@@ -42,6 +48,22 @@ struct SettingsView: View {
                     Text("Feedback")
                 } footer: {
                     Text("Vibration and sounds play when you add, check, switch tabs, or enter a right or wrong password. Sounds follow the silent switch and volume of your phone.")
+                }
+
+                Section {
+                    ForEach(AppModule.allCases) { module in
+                        Toggle(isOn: shown(module)) {
+                            Label {
+                                Text(module.title)
+                            } icon: {
+                                Image(systemName: module.icon).foregroundStyle(module.color)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Modules")
+                } footer: {
+                    Text("Turn off the modules you don't use to hide them from the Dashboard. Nothing is deleted; turn one back on to see it again.")
                 }
 
                 Section {
@@ -67,6 +89,18 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    /// On = the module is shown on the Dashboard.
+    private func shown(_ module: AppModule) -> Binding<Bool> {
+        Binding(
+            get: { !AppSettings.hiddenModules(from: hiddenModules).contains(module.rawValue) },
+            set: { show in
+                var hidden = AppSettings.hiddenModules(from: hiddenModules)
+                if show { hidden.remove(module.rawValue) } else { hidden.insert(module.rawValue) }
+                hiddenModules = hidden.sorted().joined(separator: ",")
+            }
+        )
     }
 
     private static var version: String {

@@ -1,0 +1,168 @@
+//
+//  ModuleInfoView.swift
+//  TheDApp
+//
+//  The "!" button shown at the bottom right of every module, and the sheet it opens:
+//  what the module does, how to use it and why it is useful.
+//
+
+import SwiftUI
+
+struct ModuleGuide {
+    let whatItDoes: String
+    let howToUse: [String]
+    let whyUseful: [String]
+}
+
+extension AppModule {
+    var guide: ModuleGuide {
+        switch self {
+        case .project:
+            return ModuleGuide(
+                whatItDoes: "Projects keep related information together in one private place. Every project has its own key, and everything inside it (statuses, to-do lists, notes and reminders) is encrypted with that key. The key is never stored, so nobody can read a project without it.",
+                howToUse: [
+                    "Tap Create New Project, give it a name and a key you will remember.",
+                    "Open the project with its key, then tap + to add a Status, To Do, Note or Reminder.",
+                    "Use the magnifying glass to search everything inside the project.",
+                    "Use the ⋯ menu on a project to edit, export or delete it. An exported file stays encrypted, and Import Project brings it back.",
+                    "In Reminders, turn on the home-screen widget switch to see upcoming reminders without opening the app."
+                ],
+                whyUseful: [
+                    "Keep private work, plans or records safe from anyone who picks up your phone.",
+                    "Separate different parts of your life or work, each with its own key.",
+                    "Back up or move a project between devices with an encrypted export."
+                ])
+        case .todoList:
+            return ModuleGuide(
+                whatItDoes: "A complete to-do manager that works fully on your phone. Make lists, set due dates and times, priorities, subtasks and repeats, and get a notification when something is due. This module is not encrypted, so it opens fast and can show on the widget.",
+                howToUse: [
+                    "Tap + to add a to-do. Pick a list, priority, due date and time, repeat and subtasks.",
+                    "Tap the circle to complete a to-do. Tap a subtask's box to tick it off.",
+                    "Swipe a to-do for quick actions. Use the filter chips (Today, Upcoming, Overdue, Flagged, Done) and the search box to find things.",
+                    "Use the ⋯ menu to change the sort order, clear completed to-dos or show them on the home-screen widget."
+                ],
+                whyUseful: [
+                    "Nothing important slips past: overdue items stand out and repeating tasks come back by themselves.",
+                    "Break big jobs into subtasks and watch the progress bar fill.",
+                    "See today's to-dos on your home screen."
+                ])
+        case .health:
+            return ModuleGuide(
+                whatItDoes: "Planned: a place to look after your health and track how you feel over time.",
+                howToUse: ["This module is not ready yet. It will arrive in a future update."],
+                whyUseful: ["Spot patterns in your sleep, mood and habits.", "Keep health notes private, on your own phone."])
+        case .routine:
+            return ModuleGuide(
+                whatItDoes: "Planned: build the habits and daily routines you want to keep.",
+                howToUse: ["This module is not ready yet. It will arrive in a future update."],
+                whyUseful: ["Turn good intentions into a daily rhythm.", "See streaks and stay consistent."])
+        case .bookWriting:
+            return ModuleGuide(
+                whatItDoes: "Planned: write your book, chapter by chapter.",
+                howToUse: ["This module is not ready yet. It will arrive in a future update."],
+                whyUseful: ["Keep chapters, ideas and progress in one place.", "Write anywhere, with no internet needed."])
+        }
+    }
+}
+
+struct ModuleInfoSheet: View {
+    let module: AppModule
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    HStack(spacing: 14) {
+                        Image(systemName: module.icon)
+                            .font(.title)
+                            .foregroundStyle(module.color)
+                            .frame(width: 60, height: 60)
+                            .background(module.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
+                        Text(module.title).font(.title2.weight(.bold))
+                    }
+
+                    block("What it does") {
+                        Text(module.guide.whatItDoes)
+                    }
+                    block("How to use it") {
+                        bullets(module.guide.howToUse, numbered: true)
+                    }
+                    block("Why it's useful") {
+                        bullets(module.guide.whyUseful, numbered: false)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle("About")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func block<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            content()
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func bullets(_ lines: [String], numbered: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(numbered ? "\(index + 1)." : "•")
+                        .frame(minWidth: 18, alignment: .leading)
+                    Text(line)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+}
+
+/// The round "!" button. Put it in the bottom-right corner of a module.
+struct ModuleInfoButton: View {
+    let module: AppModule
+    @State private var show = false
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            show = true
+        } label: {
+            Image(systemName: "exclamationmark")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(module.color, in: Circle())
+                .frame(width: 44, height: 44)          // comfortable tap area
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("About \(module.title)")
+        .sheet(isPresented: $show) { ModuleInfoSheet(module: module) }
+    }
+}
+
+/// A row that pushes the "!" button to the bottom-right, above a screen's bottom buttons.
+struct ModuleInfoRow: View {
+    let module: AppModule
+
+    var body: some View {
+        HStack {
+            Spacer()
+            ModuleInfoButton(module: module)
+        }
+        .padding(.horizontal, 12)
+    }
+}

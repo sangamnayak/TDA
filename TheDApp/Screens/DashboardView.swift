@@ -61,6 +61,8 @@ struct DashboardView: View {
 
     @State private var showEditProfile = false
     @State private var showSettings = false
+    @AppStorage(AppSettings.hiddenModulesKey) private var hiddenModules = ""
+    @State private var infoModule: AppModule?
     @State private var showProjects = false
     @State private var showToDoList = false
     @State private var comingSoonModule: AppModule?
@@ -71,12 +73,19 @@ struct DashboardView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Modules")
-                        .font(.title2.weight(.bold))
-                        .padding(.bottom, 2)
+                    if visibleModules.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "eye.slash").font(.largeTitle).foregroundStyle(.secondary)
+                            Text("All modules are hidden").font(.headline)
+                            Text("Turn some back on in Settings (gear button).")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 40)
+                    }
 
-                    ForEach(AppModule.allCases) { module in
-                        ModuleCard(module: module) { open(module) }
+                    ForEach(visibleModules) { module in
+                        ModuleCard(module: module, onInfo: { infoModule = module }) { open(module) }
                     }
                 }
                 .padding()
@@ -84,6 +93,7 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $showEditProfile) { EditProfileView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $infoModule) { ModuleInfoSheet(module: $0) }
         .fullScreenCover(isPresented: $showProjects) { HomeView() }
         .fullScreenCover(isPresented: $showToDoList) { ToDoModuleView() }
         .alert("Coming soon", isPresented: comingSoonBinding, presenting: comingSoonModule) { _ in
@@ -127,6 +137,11 @@ struct DashboardView: View {
         .background(.bar)
     }
 
+    private var visibleModules: [AppModule] {
+        let hidden = AppSettings.hiddenModules(from: hiddenModules)
+        return AppModule.allCases.filter { !hidden.contains($0.rawValue) }
+    }
+
     private var comingSoonBinding: Binding<Bool> {
         Binding(
             get: { comingSoonModule != nil },
@@ -148,6 +163,7 @@ struct DashboardView: View {
 
 private struct ModuleCard: View {
     let module: AppModule
+    let onInfo: () -> Void
     let action: () -> Void
 
     var body: some View {
@@ -191,6 +207,19 @@ private struct ModuleCard: View {
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .bottomTrailing) {
+            Button(action: onInfo) {
+                Image(systemName: "exclamationmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(module.color.opacity(0.55), in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("About \(module.title)")
+        }
         .accessibilityHint(module.isAvailable ? "Opens \(module.title)" : "Coming soon")
     }
 }

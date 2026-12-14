@@ -417,13 +417,18 @@ private struct TDRow: View {
                 if !item.subtasks.isEmpty {
                     ForEach(item.subtasks) { subtask in
                         Button { onToggleSubtask(subtask.id) } label: {
-                            HStack(spacing: 6) {
+                            // Checkbox stays at the top-left; long titles wrap beside it, left-aligned.
+                            HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: subtask.isDone ? "checkmark.square.fill" : "square")
                                 Text(subtask.title)
                                     .strikethrough(subtask.isDone)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .font(.subheadline)
                             .foregroundStyle(subtask.isDone ? .secondary : .primary)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
                     }
