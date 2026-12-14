@@ -2,20 +2,12 @@
 //  Sounds.swift
 //  TheDApp
 //
-//  Created by Sangam Nayak on 14/12/26.
-//
-
-
-//
-//  Sounds.swift
-//  TheDApp
-//
 //  Short sounds for the same events as the vibrations, played with AudioToolbox.
 //  Haptics calls these, so every place that vibrates also makes its sound.
 //
 //  These are iOS's built-in system sounds, so no audio files are needed. They follow the
 //  phone's ringer switch (silent mode = no sound) and the volume. The user can also turn
-//  them off with the speaker button on the Dashboard.
+//  them off in Settings (gear button on the Dashboard).
 //
 //  To change a sound, change its number in `ID`. Full list of ids:
 //  https://github.com/TUNER88/iOSSystemSoundsLibrary
@@ -35,7 +27,7 @@ enum Sounds {
         static let unchecked: SystemSoundID = 1112   // cancel
     }
 
-    private static let defaultsKey = "appSoundsEnabled"
+    private static let defaultsKey = AppSettings.soundsKey
 
     /// On by default.
     static var isEnabled: Bool {

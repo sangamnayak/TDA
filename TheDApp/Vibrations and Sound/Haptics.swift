@@ -27,11 +27,13 @@ enum Haptics {
 
     static func selection() {
         Sounds.selection()
+        guard AppSettings.haptics else { return }
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
     static func adding() {
         Sounds.adding()
+        guard AppSettings.haptics else { return }
         play([
             buzz(at: 0, for: 0.45, intensity: 0.85, sharpness: 0.35),
             tap(at: 0.5, intensity: 1.0, sharpness: 0.8)
@@ -42,11 +44,13 @@ enum Haptics {
 
     static func right() {
         Sounds.right()
+        guard AppSettings.haptics else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     static func wrong() {
         Sounds.wrong()
+        guard AppSettings.haptics else { return }
         play([
             tap(at: 0, intensity: 1.0, sharpness: 1.0),
             tap(at: 0.12, intensity: 1.0, sharpness: 1.0),
@@ -58,6 +62,7 @@ enum Haptics {
 
     static func completed() {
         Sounds.completed()
+        guard AppSettings.haptics else { return }
         play([
             tap(at: 0.00, intensity: 0.40, sharpness: 0.5),
             tap(at: 0.07, intensity: 0.60, sharpness: 0.6),
@@ -71,6 +76,7 @@ enum Haptics {
 
     static func unchecked() {
         Sounds.unchecked()
+        guard AppSettings.haptics else { return }
         play([
             tap(at: 0.00, intensity: 1.0, sharpness: 0.15),
             tap(at: 0.11, intensity: 0.7, sharpness: 0.15),

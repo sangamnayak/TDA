@@ -60,6 +60,7 @@ struct DashboardView: View {
     @Environment(AppSession.self) private var session
 
     @State private var showEditProfile = false
+    @State private var showSettings = false
     @State private var showProjects = false
     @State private var showToDoList = false
     @State private var comingSoonModule: AppModule?
@@ -82,6 +83,7 @@ struct DashboardView: View {
             }
         }
         .sheet(isPresented: $showEditProfile) { EditProfileView() }
+        .sheet(isPresented: $showSettings) { SettingsView() }
         .fullScreenCover(isPresented: $showProjects) { HomeView() }
         .fullScreenCover(isPresented: $showToDoList) { ToDoModuleView() }
         .alert("Coming soon", isPresented: comingSoonBinding, presenting: comingSoonModule) { _ in
@@ -92,8 +94,6 @@ struct DashboardView: View {
     }
 
     // MARK: Pieces
-
-    @State private var soundOn = Sounds.isEnabled
 
     private var header: some View {
         HStack(spacing: 18) {
@@ -107,14 +107,10 @@ struct DashboardView: View {
 
             Spacer()
 
-            Button {
-                soundOn.toggle()
-                Sounds.isEnabled = soundOn
-                if soundOn { Sounds.selection() }
-            } label: {
-                Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape")
             }
-            .accessibilityLabel(soundOn ? "Turn sounds off" : "Turn sounds on")
+            .accessibilityLabel("Settings")
 
             Button { showEditProfile = true } label: {
                 Image(systemName: "square.and.pencil")

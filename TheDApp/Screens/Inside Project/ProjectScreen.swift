@@ -164,7 +164,7 @@ struct ProjectScreen: View {
     /// An empty project shows every tab. Once it has any data, only the tabs that
     /// have at least one item stay; the + menu still adds to every type.
     private var visibleKinds: [ItemKind] {
-        guard !data.items.isEmpty else { return ItemKind.allCases }
+        guard AppSettings.hideEmptyTabs, !data.items.isEmpty else { return ItemKind.allCases }
         return ItemKind.allCases.filter { kind in data.items.contains { $0.kind == kind } }
     }
 
