@@ -5,7 +5,8 @@
 //  UI for creating a document from selected project items.
 //  Tabs: Status, To Do, Note, Reminders. Status and To Do are expandable: you pick the
 //  items inside them. Items can be ticked in several tabs at once.
-//  "Start" opens a sheet with everything selected. AI is not connected yet.
+//  "Start" opens a sheet with everything selected. "Continue" there asks for a document
+//  name, then opens Claude (see ClaudeChatFlow.swift) with the data in the message box.
 //
 
 import SwiftUI
@@ -20,6 +21,8 @@ private struct DocSelectedRow: Identifiable {
     let title: String
     let details: String
     let context: String
+    var points: [String] = []     // bullet points of a status item
+    var isDone: Bool? = nil       // to-do tasks only
 }
 
 /// Turns the set of selected ids into rows. Works for notes, reminders,
@@ -33,7 +36,8 @@ private enum DocSelection {
         for entry in status.entries where selected.contains(entry.id) {
             let parent = data.items.first { $0.id == entry.statusID }?.content.title ?? ""
             result.append(DocSelectedRow(id: entry.id, kind: .status, icon: "flag",
-                                         title: entry.title, details: entry.details, context: parent))
+                                         title: entry.title, details: entry.details, context: parent,
+                                         points: entry.points))
         }
 
         // To Do tasks
@@ -44,7 +48,7 @@ private enum DocSelection {
             result.append(DocSelectedRow(id: task.id, kind: .todo,
                                          icon: task.isDone ? "checkmark.circle.fill" : "circle",
                                          title: task.title, details: task.details,
-                                         context: "\(parent) · \(day)"))
+                                         context: "\(parent) · \(day)", isDone: task.isDone))
         }
 
         // Notes and reminders
@@ -58,6 +62,30 @@ private enum DocSelection {
         return result.sorted {
             (order.firstIndex(of: $0.kind) ?? 0) < (order.firstIndex(of: $1.kind) ?? 0)
         }
+    }
+}
+
+/// The message the Claude chat starts with.
+private enum DocComposer {
+    static let instruction = "create Document for this given data, let me tell you about this :"
+
+    static func message(name: String, rows: [DocSelectedRow]) -> String {
+        var out = "\(instruction)\n\nDocument name: \(name)\n"
+        for kind in ItemKind.allCases {
+            let group = rows.filter { $0.kind == kind }
+            guard !group.isEmpty else { continue }
+            out += "\n## \(kind.title)\n"
+            for row in group {
+                var line = "- "
+                if let done = row.isDone { line += done ? "[x] " : "[ ] " }
+                line += row.title
+                if !row.context.isEmpty { line += " (\(row.context))" }
+                out += line + "\n"
+                if !row.details.isEmpty { out += "  \(row.details)\n" }
+                for point in row.points { out += "  • \(point)\n" }
+            }
+        }
+        return out
     }
 }
 
@@ -547,7 +575,7 @@ private struct SelectedItemsSheet: View {
     @Binding var selected: Set<UUID>
 
     @Environment(\.dismiss) private var dismiss
-    @State private var showComingSoon = false
+    @State private var showForm = false
 
     private var rows: [DocSelectedRow] {
         DocSelection.rows(data: data, todo: todo, status: status, selected: selected)
@@ -603,7 +631,8 @@ private struct SelectedItemsSheet: View {
                 .listStyle(.insetGrouped)
 
                 Button {
-                    showComingSoon = true
+                    Haptics.selection()
+                    showForm = true
                 } label: {
                     Text("Continue")
                         .fontWeight(.semibold)
@@ -621,10 +650,10 @@ private struct SelectedItemsSheet: View {
                     Button("Close") { dismiss() }
                 }
             }
-            .alert("Coming soon", isPresented: $showComingSoon) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Document creation isn't ready yet. It will arrive in a future update.")
+            .navigationDestination(isPresented: $showForm) {
+                DocumentNameForm(itemCount: all.count) { name in
+                    DocComposer.message(name: name, rows: rows)
+                }
             }
             .onChange(of: all.count) { _, new in
                 if new == 0 { dismiss() }
