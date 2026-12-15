@@ -89,6 +89,9 @@ struct ToDoModuleView: View {
             }
             .accessibilityLabel("Back to dashboard")
 
+            Image(systemName: AppModule.todoList.icon)
+                .foregroundStyle(AppModule.todoList.color)
+
             Text("To Do List")
                 .font(.title3.weight(.semibold))
 

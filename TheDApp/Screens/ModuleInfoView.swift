@@ -58,9 +58,18 @@ extension AppModule {
                 whyUseful: ["Turn good intentions into a daily rhythm.", "See streaks and stay consistent."])
         case .bookWriting:
             return ModuleGuide(
-                whatItDoes: "Planned: write your book, chapter by chapter.",
-                howToUse: ["This module is not ready yet. It will arrive in a future update."],
-                whyUseful: ["Keep chapters, ideas and progress in one place.", "Write anywhere, with no internet needed."])
+                whatItDoes: "Opens Cipher Write (cipherwrite.com), a book-writing site, inside the app. You write your chapters, outline and story notes there, with your own Cipher Write account. It needs an internet connection.",
+                howToUse: [
+                    "Tap Cipher Write on the Dashboard. The first time, log in or sign up to Cipher Write on the page that opens.",
+                    "Write and organise your book on the page. You stay signed in on this phone.",
+                    "Use the arrow button to go back a page and the reload button if a page looks stuck.",
+                    "Use the ‹ button at the top to return to the Dashboard."
+                ],
+                whyUseful: [
+                    "Your book is one tap away, next to your projects and to-dos.",
+                    "Cipher Write says your chapters are encrypted on your device before they sync.",
+                    "It can export to Word, EPUB, PDF and Markdown."
+                ])
         }
     }
 }

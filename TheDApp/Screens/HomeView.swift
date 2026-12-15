@@ -172,6 +172,9 @@ struct HomeView: View {
             }
             .accessibilityLabel("Back to dashboard")
 
+            Image(systemName: AppModule.project.icon)
+                .foregroundStyle(AppModule.project.color)
+
             Text("Projects")
                 .font(.title3.weight(.semibold))
 

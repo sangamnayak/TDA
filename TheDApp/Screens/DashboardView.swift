@@ -19,7 +19,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         case .todoList:    return "To Do List"
         case .health:      return "Health"
         case .routine:     return "Things to Set Routine"
-        case .bookWriting: return "Book Writing"
+        case .bookWriting: return "Cipher Write"
         }
     }
 
@@ -29,7 +29,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         case .todoList:    return "Lists, due dates, priorities, subtasks and repeats, plus a home-screen widget."
         case .health:      return "Look after your health and track how you feel."
         case .routine:     return "Build the habits and daily routines you want to keep."
-        case .bookWriting: return "Write your book, chapter by chapter."
+        case .bookWriting: return "Write your book chapter by chapter with Cipher Write, right inside the app."
         }
     }
 
@@ -53,7 +53,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var isAvailable: Bool { self == .project || self == .todoList }
+    var isAvailable: Bool { self == .project || self == .todoList || self == .bookWriting }
 }
 
 struct DashboardView: View {
@@ -65,6 +65,7 @@ struct DashboardView: View {
     @State private var infoModule: AppModule?
     @State private var showProjects = false
     @State private var showToDoList = false
+    @State private var showBookWriting = false
     @State private var comingSoonModule: AppModule?
 
     var body: some View {
@@ -96,6 +97,7 @@ struct DashboardView: View {
         .sheet(item: $infoModule) { ModuleInfoSheet(module: $0) }
         .fullScreenCover(isPresented: $showProjects) { HomeView() }
         .fullScreenCover(isPresented: $showToDoList) { ToDoModuleView() }
+        .fullScreenCover(isPresented: $showBookWriting) { BookWritingView() }
         .alert("Coming soon", isPresented: comingSoonBinding, presenting: comingSoonModule) { _ in
             Button("OK", role: .cancel) {}
         } message: { module in
@@ -156,6 +158,7 @@ struct DashboardView: View {
         switch module {
         case .project:  showProjects = true
         case .todoList: showToDoList = true
+        case .bookWriting: showBookWriting = true
         default:        comingSoonModule = module
         }
     }
