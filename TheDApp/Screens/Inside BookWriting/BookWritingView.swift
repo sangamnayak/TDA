@@ -22,6 +22,8 @@ final class BookWebModel {
     var isLoading = true
     var failed = false
     var canGoBack = false
+    /// A pop-up window the site opened (used by some sign-in buttons). Shown in a sheet.
+    var popup: WKWebView?
     @ObservationIgnored weak var web: WKWebView?
 
     func reload() {
@@ -56,6 +58,22 @@ struct BookWritingView: View {
             }
         }
         .background(Color(.systemBackground))
+        .sheet(isPresented: Binding(get: { model.popup != nil },
+                                    set: { if !$0 { model.popup = nil } })) {
+            if let popup = model.popup {
+                NavigationStack {
+                    PopupWebHost(web: popup)
+                        .ignoresSafeArea(edges: .bottom)
+                        .navigationTitle("Sign in")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { model.popup = nil }
+                            }
+                        }
+                }
+            }
+        }
     }
 
     private var header: some View {
@@ -211,13 +229,30 @@ private struct BookWebView: UIViewRepresentable {
             }
         }
 
-        // Links that want a new window open in this same view
+        // A page that opens a new window (for example a "Sign in with Google" pop-up) gets a real
+        // one, shown in a sheet, so it can talk back to the page that opened it.
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if action.targetFrame == nil, let url = action.request.url {
-                webView.load(URLRequest(url: url))
-            }
-            return nil
+            let popup = WKWebView(frame: .zero, configuration: configuration)
+            popup.navigationDelegate = self
+            popup.uiDelegate = self
+            popup.isOpaque = false
+            popup.backgroundColor = .systemBackground
+            DispatchQueue.main.async { self.model.popup = popup }
+            return popup
+        }
+
+        // The pop-up closes itself when it is done
+        func webViewDidClose(_ webView: WKWebView) {
+            if webView === model.popup { DispatchQueue.main.async { self.model.popup = nil } }
         }
     }
+}
+
+
+/// Shows a web view that already exists (the pop-up) inside SwiftUI.
+private struct PopupWebHost: UIViewRepresentable {
+    let web: WKWebView
+    func makeUIView(context: Context) -> WKWebView { web }
+    func updateUIView(_ web: WKWebView, context: Context) {}
 }
