@@ -9,7 +9,7 @@
 import SwiftUI
 
 enum AppModule: String, CaseIterable, Identifiable {
-    case project, todoList, health, routine, bookWriting
+    case project, todoList, reminders, health, routine, bookWriting
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         switch self {
         case .project:     return "Project"
         case .todoList:    return "To Do List"
+        case .reminders:   return "Reminder"
         case .health:      return "Health"
         case .routine:     return "Things to Set Routine"
         case .bookWriting: return "Cipher Write"
@@ -27,6 +28,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         switch self {
         case .project:     return "Keep your data organised in projects, each protected by its own encryption key."
         case .todoList:    return "Lists, due dates, priorities, subtasks and repeats, plus a home-screen widget."
+        case .reminders:   return "Everyday reminders with times, repeats and Snooze, even when the app is closed."
         case .health:      return "Look after your health and track how you feel."
         case .routine:     return "Build the habits and daily routines you want to keep."
         case .bookWriting: return "Write your book chapter by chapter with Cipher Write, right inside the app."
@@ -37,6 +39,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         switch self {
         case .project:     return "folder.fill"
         case .todoList:    return "checklist"
+        case .reminders:   return "bell.fill"
         case .health:      return "heart.fill"
         case .routine:     return "repeat"
         case .bookWriting: return "book.closed.fill"
@@ -47,13 +50,14 @@ enum AppModule: String, CaseIterable, Identifiable {
         switch self {
         case .project:     return .blue
         case .todoList:    return .green
+        case .reminders:   return .red
         case .health:      return .pink
         case .routine:     return .orange
         case .bookWriting: return .purple
         }
     }
 
-    var isAvailable: Bool { self == .project || self == .todoList || self == .bookWriting }
+    var isAvailable: Bool { self == .project || self == .todoList || self == .reminders || self == .bookWriting }
 }
 
 struct DashboardView: View {
@@ -65,6 +69,7 @@ struct DashboardView: View {
     @State private var infoModule: AppModule?
     @State private var showProjects = false
     @State private var showToDoList = false
+    @State private var showReminders = false
     @State private var showBookWriting = false
     @State private var comingSoonModule: AppModule?
 
@@ -97,6 +102,7 @@ struct DashboardView: View {
         .sheet(item: $infoModule) { ModuleInfoSheet(module: $0) }
         .fullScreenCover(isPresented: $showProjects) { HomeView() }
         .fullScreenCover(isPresented: $showToDoList) { ToDoModuleView() }
+        .fullScreenCover(isPresented: $showReminders) { ReminderModuleView() }
         .fullScreenCover(isPresented: $showBookWriting) { BookWritingView() }
         .alert("Coming soon", isPresented: comingSoonBinding, presenting: comingSoonModule) { _ in
             Button("OK", role: .cancel) {}
@@ -158,6 +164,7 @@ struct DashboardView: View {
         switch module {
         case .project:  showProjects = true
         case .todoList: showToDoList = true
+        case .reminders: showReminders = true
         case .bookWriting: showBookWriting = true
         default:        comingSoonModule = module
         }

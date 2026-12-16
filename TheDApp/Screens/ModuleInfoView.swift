@@ -46,6 +46,21 @@ extension AppModule {
                     "Break big jobs into subtasks and watch the progress bar fill.",
                     "See today's to-dos on your home screen."
                 ])
+        case .reminders:
+            return ModuleGuide(
+                whatItDoes: "Everyday reminders for things you must not forget: medicine, bills, calls, birthdays. Each reminder has a date and time, can repeat, and rings as a notification, even when the app is closed. This is separate from the reminders inside a project, and it is not encrypted.",
+                howToUse: [
+                    "Tap New Reminder, type what to remember, and pick a day and time. The quick buttons set In 1 hour, Tonight, Tomorrow or Next week.",
+                    "Choose a repeat: every day, weekdays, weekly, monthly, yearly, or pick your own days. Add an early alert if you want a warning first.",
+                    "When it rings, use the Done or Snooze buttons on the notification (press and hold it, or pull it down).",
+                    "Use the tiles to see Today, Overdue, Scheduled, Flagged, All and Completed. Use lists to group reminders, for example Home or Work.",
+                    "Swipe a reminder right to flag it, or left to snooze or delete it. Tap the circle to mark it done."
+                ],
+                whyUseful: [
+                    "Daily habits and chores come back on their own, so you set them once.",
+                    "Snooze from the notification when you are busy, without opening the app.",
+                    "Overdue reminders stay in red until you deal with them."
+                ])
         case .health:
             return ModuleGuide(
                 whatItDoes: "Planned: a place to look after your health and track how you feel over time.",

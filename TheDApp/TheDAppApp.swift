@@ -9,6 +9,11 @@ import SwiftUI
 
 @main
 struct TheDAppApp: App {
+    init() {
+        // So the Done / Snooze buttons on reminder notifications work even when the app was closed.
+        RMNotifier.setUp()
+    }
+
     var body: some Scene {
         WindowGroup {
             SplashScreenView()

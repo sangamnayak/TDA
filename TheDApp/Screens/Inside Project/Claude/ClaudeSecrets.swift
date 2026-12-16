@@ -19,5 +19,5 @@
 //
 
 enum ClaudeSecrets {
-    static let apiKey = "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"
+    static let apiKey = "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"
 }
