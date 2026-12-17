@@ -15,15 +15,11 @@ struct CreateItemView: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    private enum Step { case when, title, details, symbol }
+    private enum Step { case title, details, symbol }
 
-    /// Reminders start by asking when; every other kind starts at the title.
-    private var steps: [Step] {
-        kind == .reminder ? [.when, .title, .details, .symbol] : [.title, .details, .symbol]
-    }
+    private let steps: [Step] = [.title, .details, .symbol]
 
     @State private var step: Step
-    @State private var remindAt = CreateItemView.defaultReminderDate()
     @State private var title = ""
     @State private var details = ""
     @State private var symbol = SymbolPicker.options[0]
@@ -33,14 +29,7 @@ struct CreateItemView: View {
         self.kind = kind
         self.data = data
         self.onAdded = onAdded
-        _step = State(initialValue: kind == .reminder ? .when : .title)
-    }
-
-    /// One hour from now, on a whole minute.
-    private static func defaultReminderDate() -> Date {
-        let inAnHour = Date().addingTimeInterval(3600)
-        let seconds = Calendar.current.component(.second, from: inAnHour)
-        return inAnHour.addingTimeInterval(TimeInterval(-seconds))
+        _step = State(initialValue: .title)
     }
 
     private var stepIndex: Int { steps.firstIndex(of: step) ?? 0 }
@@ -97,15 +86,6 @@ struct CreateItemView: View {
     @ViewBuilder
     private var content: some View {
         switch step {
-        case .when:
-            question("When should we remind you?", subtitle: "Pick the date and time.") {
-                DatePicker("Remind me at", selection: $remindAt, in: Date()...,
-                           displayedComponents: [.date, .hourAndMinute])
-                    .datePickerStyle(.graphical)
-                    .padding(8)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-            }
-
         case .title:
             question(kind.createTitleQuestion, subtitle: "Choose a short, clear title.") {
                 TextField(kind.titleField, text: $title).itemInputStyle()
@@ -140,12 +120,6 @@ struct CreateItemView: View {
         errorMessage = nil
 
         switch step {
-        case .when:
-            guard remindAt > Date() else {
-                errorMessage = "Please pick a time in the future."; return
-            }
-            step = .title
-
         case .title:
             guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 errorMessage = "Please enter a title."; return
@@ -163,8 +137,7 @@ struct CreateItemView: View {
                 try data.add(kind: kind,
                              title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                              details: details.trimmingCharacters(in: .whitespacesAndNewlines),
-                             symbol: symbol,
-                             remindAt: kind == .reminder ? remindAt : nil)
+                             symbol: symbol)
                 Haptics.adding()
                 onAdded()
                 dismiss()

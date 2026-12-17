@@ -19,13 +19,13 @@ extension AppModule {
         switch self {
         case .project:
             return ModuleGuide(
-                whatItDoes: "Projects keep related information together in one private place. Every project has its own key, and everything inside it (statuses, to-do lists, notes and reminders) is encrypted with that key. The key is never stored, so nobody can read a project without it.",
+                whatItDoes: "Projects keep related information together in one private place. Every project has its own key, and everything inside it (statuses, to-do lists and notes) is encrypted with that key. The key is never stored, so nobody can read a project without it.",
                 howToUse: [
                     "Tap Create New Project, give it a name and a key you will remember.",
-                    "Open the project with its key, then tap + to add a Status, To Do, Note or Reminder.",
+                    "Open the project with its key, then tap + to add a Status, To Do or Note.",
                     "Use the magnifying glass to search everything inside the project.",
                     "Use the ⋯ menu on a project to edit, export or delete it. An exported file stays encrypted, and Import Project brings it back.",
-                    "In Reminders, turn on the home-screen widget switch to see upcoming reminders without opening the app."
+                    "Create a document from selected items with the document button."
                 ],
                 whyUseful: [
                     "Keep private work, plans or records safe from anyone who picks up your phone.",
@@ -48,7 +48,7 @@ extension AppModule {
                 ])
         case .reminders:
             return ModuleGuide(
-                whatItDoes: "Everyday reminders for things you must not forget: medicine, bills, calls, birthdays. Each reminder has a date and time, can repeat, and rings as a notification, even when the app is closed. This is separate from the reminders inside a project, and it is not encrypted.",
+                whatItDoes: "Everyday reminders for things you must not forget: medicine, bills, calls, birthdays. Each reminder has a date and time, can repeat, and rings as a notification, even when the app is closed. It is not encrypted, so the home-screen widget can show it. Turn that off in the ⋯ menu if you prefer.",
                 howToUse: [
                     "Tap New Reminder, type what to remember, and pick a day and time. The quick buttons set In 1 hour, Tonight, Tomorrow or Next week.",
                     "Choose a repeat: every day, weekdays, weekly, monthly, yearly, or pick your own days. Add an early alert if you want a warning first.",

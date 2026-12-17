@@ -10,7 +10,7 @@
 //  ProjectSearchView.swift
 //  TheDApp
 //
-//  Searches the whole project: statuses, to-do lists, notes and reminders, plus the tasks
+//  Searches the whole project: statuses, to-do lists, notes, plus the tasks
 //  inside every to-do and the items inside every status. An optional date filter (one day,
 //  or a from-to range) narrows the results; it can be used with or without search words. All data is already decrypted in
 //  memory by the project's stores, so nothing new is stored or shared.
@@ -36,14 +36,13 @@ struct ProjectSearchView: View {
     // MARK: Results
 
     private enum HitGroup: Int, CaseIterable {
-        case status, todo, note, reminder, task, entry
+        case status, todo, note, task, entry
 
         var title: String {
             switch self {
             case .status:   return "Statuses"
             case .todo:     return "To Do lists"
             case .note:     return "Notes"
-            case .reminder: return "Reminders"
             case .task:     return "Tasks"
             case .entry:    return "Status items"
             }
@@ -96,21 +95,20 @@ struct ProjectSearchView: View {
         var result: [Hit] = []
 
         for item in data.items where matches([item.content.title, item.content.details])
-            && passesDate(item.kind == .reminder ? item.reminderDate : item.content.createdAt) {
+            && passesDate(item.content.createdAt) {
             let group: HitGroup
             switch item.kind {
             case .status:   group = .status
             case .todo:     group = .todo
             case .note:     group = .note
-            case .reminder: group = .reminder
             }
             result.append(Hit(
                 id: "i\(item.id)", group: group, icon: item.content.symbol,
                 title: item.content.title,
                 snippet: snippet(from: [item.content.details]),
-                context: item.kind == .reminder ? "Due" : "",
+                context: "",
                 target: item,
-                date: item.kind == .reminder ? item.reminderDate : item.content.createdAt))
+                date: item.content.createdAt))
         }
 
         for task in todo.tasks where matches([task.title, task.details]) && passesDate(task.createdAt) {
@@ -196,7 +194,7 @@ struct ProjectSearchView: View {
         Group {
                 if words.isEmpty && !dateFilterOn {
                     placeholder("magnifyingglass", "Search this project",
-                                "Looks through statuses, to-do lists and their tasks, notes and reminders. Turn on “Filter by date” to narrow by day or date range.")
+                                "Looks through statuses, to-do lists and their tasks, notes. Turn on “Filter by date” to narrow by day or date range.")
                 } else if found.isEmpty {
                     placeholder("questionmark.circle", "No results",
                                 words.isEmpty ? "Nothing found for these dates."

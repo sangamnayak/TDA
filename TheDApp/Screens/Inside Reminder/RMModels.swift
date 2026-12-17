@@ -6,6 +6,8 @@
 //  call mum), separate from the reminders that live inside a project.
 //  Stored on this phone, not encrypted, like the To Do List module.
 //
+//  Shared by the app AND the widget extension (tick both targets in Target Membership).
+//
 
 import Foundation
 import SwiftUI
@@ -213,6 +215,18 @@ struct RMItem: Codable, Identifiable, Hashable {
 struct RMPayload: Codable {
     var lists: [RMList] = [RMList.inbox]
     var items: [RMItem] = []
+    /// Whether the home-screen widget may show these reminders (titles and times).
+    var showOnWidget = true
+
+    init() {}
+
+    // Files saved before showOnWidget existed still load.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        lists = try c.decodeIfPresent([RMList].self, forKey: .lists) ?? [RMList.inbox]
+        items = try c.decodeIfPresent([RMItem].self, forKey: .items) ?? []
+        showOnWidget = try c.decodeIfPresent(Bool.self, forKey: .showOnWidget) ?? true
+    }
 }
 
 // MARK: - Filters, sections, sorting

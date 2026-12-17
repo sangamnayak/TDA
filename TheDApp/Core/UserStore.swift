@@ -51,7 +51,9 @@ enum UserStore {
 
     /// Wipes everything this app has stored (profile and all future data).
     static func eraseAll() {
-        WidgetShare.removeAll()                     // the widget's copy goes too
+        WidgetShare.removeAll()                     // old widget copy of project reminders, if any
+        RMFile.erase()                              // the Reminder module's reminders
+        RMNotifier.sync([])                         // and their notifications
         guard let bundleID = Bundle.main.bundleIdentifier else { return }
         let seen = hasSeenIntro
         defaults.removePersistentDomain(forName: bundleID)

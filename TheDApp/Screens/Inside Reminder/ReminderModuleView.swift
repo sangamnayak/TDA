@@ -92,6 +92,9 @@ struct ReminderModuleView: View {
                 Picker("Sort by", selection: $sortRaw) {
                     ForEach(RMSort.allCases) { Text($0.title).tag($0.rawValue) }
                 }
+                Toggle(isOn: Binding(get: { store.showOnWidget }, set: { store.showOnWidget = $0 })) {
+                    Label("Show on home-screen widget", systemImage: "rectangle.on.rectangle")
+                }
                 Divider()
                 Button("New List", systemImage: "folder.badge.plus") { listSheet = ListSheet(list: nil) }
                 Button("Clear completed", systemImage: "trash", role: .destructive) { showClearAlert = true }

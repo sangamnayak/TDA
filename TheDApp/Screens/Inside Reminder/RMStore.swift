@@ -12,35 +12,6 @@
 import Foundation
 import UserNotifications
 
-// MARK: - File
-
-enum RMFile {
-    private static var url: URL? {
-        guard let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                                      appropriateFor: nil, create: true) else { return nil }
-        return base.appendingPathComponent("reminders.json")
-    }
-
-    static func load() -> RMPayload {
-        guard let url, FileManager.default.fileExists(atPath: url.path) else { return RMPayload() }
-        do {
-            var payload = try JSONDecoder().decode(RMPayload.self, from: Data(contentsOf: url))
-            if !payload.lists.contains(where: { $0.id == RMList.inboxID }) { payload.lists.insert(.inbox, at: 0) }
-            return payload
-        } catch {
-            // Keep the unreadable file instead of overwriting it.
-            try? FileManager.default.copyItem(at: url, to: url.appendingPathExtension("corrupt"))
-            return RMPayload()
-        }
-    }
-
-    @discardableResult
-    static func save(_ payload: RMPayload) -> Bool {
-        guard let url, let data = try? JSONEncoder().encode(payload) else { return false }
-        do { try data.write(to: url, options: .atomic); return true } catch { return false }
-    }
-}
-
 // MARK: - Changes that both the app and the notification buttons use
 
 enum RMEngine {
@@ -85,6 +56,7 @@ final class RMStore {
     @ObservationIgnored nonisolated(unsafe) private var observer: NSObjectProtocol?
 
     init() {
+        RMFile.migrateIfNeeded()
         payload = RMFile.load()
         RMNotifier.setUp()
         RMNotifier.sync(payload.items)
@@ -127,6 +99,11 @@ final class RMStore {
     }
 
     var completedCount: Int { payload.items.filter(\.isDone).count }
+
+    var showOnWidget: Bool {
+        get { payload.showOnWidget }
+        set { mutate { $0.showOnWidget = newValue } }
+    }
 
     // MARK: Reminders
 

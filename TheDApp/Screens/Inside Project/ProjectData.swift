@@ -2,7 +2,11 @@
 //  ProjectData.swift
 //  TheDApp
 //
-//  Encrypted per-project data: Status, To Do, Note, Reminders.
+//  Encrypted per-project data: Status, To Do, Note.
+//
+//  Projects used to have a Reminders tab. It was removed (everyday reminders now live in the
+//  Reminder module). Reminders already saved in a project are not deleted: they stay in the
+//  encrypted storage, hidden, and are written back untouched on every save.
 //
 
 import SwiftUI
@@ -11,7 +15,7 @@ import CryptoKit
 // MARK: - Kinds
 
 enum ItemKind: String, Codable, CaseIterable, Identifiable {
-    case status, todo, note, reminder
+    case status, todo, note
 
     var id: String { rawValue }
 
@@ -21,7 +25,6 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "Status"
         case .todo:     return "To Do"
         case .note:     return "Note"
-        case .reminder: return "Reminders"
         }
     }
 
@@ -31,7 +34,6 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "status"
         case .todo:     return "to-do list"
         case .note:     return "note"
-        case .reminder: return "reminder"
         }
     }
 
@@ -40,7 +42,6 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "flag"
         case .todo:     return "checklist"
         case .note:     return "note.text"
-        case .reminder: return "bell"
         }
     }
 
@@ -49,7 +50,6 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "Add a status title"
         case .todo:     return "Name your list"
         case .note:     return "Title your note"
-        case .reminder: return "Reminder title"
         }
     }
 
@@ -58,7 +58,6 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "Status title"
         case .todo:     return "List name"
         case .note:     return "Note title"
-        case .reminder: return "Reminder title"
         }
     }
 
@@ -67,7 +66,6 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .status:   return "Track where something stands."
         case .todo:     return "Create lists of things to get done."
         case .note:     return "Keep written notes for this project."
-        case .reminder: return "Pick a date and time, and see what's coming up next."
         }
     }
 }
@@ -80,8 +78,7 @@ struct ItemContent: Codable, Equatable {
     var details: String
     var symbol: String
     let createdAt: Date
-    /// Reminders only: when the user wants to be reminded. Optional so items saved before
-    /// this field existed still decode.
+    /// Only used by the removed project reminders; kept so old data still decodes.
     var remindAt: Date? = nil
 }
 
@@ -90,27 +87,12 @@ struct ProjectItem: Identifiable, Equatable {
     let id: UUID
     let kind: ItemKind
     var content: ItemContent
-
-    /// When a reminder is due. Older reminders (saved without a date) fall back to when they were added.
-    var reminderDate: Date { content.remindAt ?? content.createdAt }
-}
-
-extension Array where Element == ProjectItem {
-    /// Upcoming reminders first, nearest to `now` on top. Reminders that have already
-    /// passed follow, the most recently passed first.
-    func sortedByReminder(now: Date = Date()) -> [ProjectItem] {
-        sorted { a, b in
-            let aUpcoming = a.reminderDate >= now, bUpcoming = b.reminderDate >= now
-            if aUpcoming != bUpcoming { return aUpcoming }
-            return aUpcoming ? a.reminderDate < b.reminderDate : a.reminderDate > b.reminderDate
-        }
-    }
 }
 
 /// What actually sits in UserDefaults: only an id, a kind and an encrypted blob.
 private struct StoredItem: Codable {
     let id: UUID
-    let kind: ItemKind
+    let kind: String          // an ItemKind raw value; other values (old reminders) are kept hidden
     let blob: Data
 }
 
@@ -134,6 +116,8 @@ enum ProjectDataError: LocalizedError {
 @Observable
 final class ProjectDataStore {
     private(set) var items: [ProjectItem] = []
+    /// Stored items this version doesn't show (old project reminders). Saved back unchanged.
+    private var hiddenStored: [StoredItem] = []
 
     private let projectID: UUID
     private let key: SymmetricKey
@@ -148,12 +132,12 @@ final class ProjectDataStore {
         items.filter { $0.kind == kind }
     }
 
-    func add(kind: ItemKind, title: String, details: String, symbol: String, remindAt: Date? = nil) throws {
+    func add(kind: ItemKind, title: String, details: String, symbol: String) throws {
         let item = ProjectItem(
             id: UUID(),
             kind: kind,
             content: ItemContent(title: title, details: details, symbol: symbol,
-                                 createdAt: Date(), remindAt: remindAt)
+                                 createdAt: Date())
         )
         var updated = items
         updated.insert(item, at: 0)          // newest first
@@ -162,14 +146,12 @@ final class ProjectDataStore {
     }
 
     /// Only non-nil fields are changed.
-    func update(_ item: ProjectItem, title: String?, details: String?, symbol: String?,
-                remindAt: Date? = nil) throws {
+    func update(_ item: ProjectItem, title: String?, details: String?, symbol: String?) throws {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         var updated = items
         if let title { updated[index].content.title = title }
         if let details { updated[index].content.details = details }
         if let symbol { updated[index].content.symbol = symbol }
-        if let remindAt { updated[index].content.remindAt = remindAt }
         try persist(updated)
         items = updated
     }
@@ -210,15 +192,17 @@ final class ProjectDataStore {
     private func load() {
         guard let data = UserDefaults.standard.data(forKey: Self.storageKey(for: projectID)),
               let stored = try? JSONDecoder().decode([StoredItem].self, from: data) else { return }
+        hiddenStored = stored.filter { ItemKind(rawValue: $0.kind) == nil }
         items = stored.compactMap { entry in
-            guard let content = open(entry.blob) else { return nil }
-            return ProjectItem(id: entry.id, kind: entry.kind, content: content)
+            guard let kind = ItemKind(rawValue: entry.kind), let content = open(entry.blob) else { return nil }
+            return ProjectItem(id: entry.id, kind: kind, content: content)
         }
     }
 
     private func persist(_ list: [ProjectItem]) throws {
         do {
-            let stored = try list.map { StoredItem(id: $0.id, kind: $0.kind, blob: try seal($0.content)) }
+            let stored = try list.map { StoredItem(id: $0.id, kind: $0.kind.rawValue, blob: try seal($0.content)) }
+                + hiddenStored
             let data = try JSONEncoder().encode(stored)
             UserDefaults.standard.set(data, forKey: Self.storageKey(for: projectID))
         } catch {

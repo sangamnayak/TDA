@@ -2,7 +2,7 @@
 //  EditItemView.swift
 //  TheDApp
 //
-//  Edit flow for Status, To Do, Note and Reminders. Same process as EditProjectView:
+//  Edit flow for Status, To Do and Note. Same process as EditProjectView:
 //  tick what to change, then confirm with the project's encryption key.
 //
 
@@ -18,12 +18,10 @@ struct EditItemView: View {
     @State private var editTitle = false
     @State private var editDetails = false
     @State private var editSymbol = false
-    @State private var editWhen = false
 
     @State private var title: String
     @State private var details: String
     @State private var symbol: String
-    @State private var remindAt: Date
 
     @State private var keyEntry = ""
     @State private var showKeyAlert = false
@@ -36,24 +34,14 @@ struct EditItemView: View {
         _title = State(initialValue: item.content.title)
         _details = State(initialValue: item.content.details)
         _symbol = State(initialValue: item.content.symbol)
-        _remindAt = State(initialValue: max(item.reminderDate, Date()))
     }
 
-    private var anySelected: Bool { editTitle || editDetails || editSymbol || editWhen }
+    private var anySelected: Bool { editTitle || editDetails || editSymbol }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Select what you want to change") {
-                    if item.kind == .reminder {
-                        CheckRow(title: "Date & time", isOn: $editWhen)
-                        if editWhen {
-                            DatePicker("Remind me at", selection: $remindAt, in: Date()...,
-                                       displayedComponents: [.date, .hourAndMinute])
-                                .datePickerStyle(.graphical)
-                        }
-                    }
-
                     CheckRow(title: item.kind == .todo ? "List name" : "Title", isOn: $editTitle)
                     if editTitle {
                         TextField(item.kind.titleField, text: $title)
@@ -80,8 +68,8 @@ struct EditItemView: View {
                     }
                 }
             }
-            .animation(.default, value: [editTitle, editDetails, editSymbol, editWhen])
-            .navigationTitle("Edit \(item.kind.title == "Reminders" ? "Reminder" : item.kind.title)")
+            .animation(.default, value: [editTitle, editDetails, editSymbol])
+            .navigationTitle("Edit \(item.kind.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -113,9 +101,6 @@ struct EditItemView: View {
         if editDetails, details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             errorMessage = "Please add a short description."; return
         }
-        if editWhen, remindAt <= Date() {
-            errorMessage = "Please pick a time in the future."; return
-        }
 
         keyEntry = ""
         showKeyAlert = true
@@ -133,8 +118,7 @@ struct EditItemView: View {
                 item,
                 title: editTitle ? title.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
                 details: editDetails ? details.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
-                symbol: editSymbol ? symbol : nil,
-                remindAt: editWhen ? remindAt : nil
+                symbol: editSymbol ? symbol : nil
             )
             Haptics.right()
             dismiss()

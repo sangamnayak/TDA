@@ -25,12 +25,12 @@ struct UpcomingReminderCard: View {
                             .font(.title3.weight(.bold))
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
-                        Text(next.reminderDate.reminderLabel)
-                            .font(.subheadline)
-                        Label(ReminderStatus(due: next.reminderDate, now: Date()).text,
-                              systemImage: "clock")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(Color.accentColor)
+//                        Text(next.reminderDate.reminderLabel)
+//                            .font(.subheadline)
+//                        Label(ReminderStatus(due: next.reminderDate, now: Date()).text,
+//                              systemImage: "clock")
+//                            .font(.caption.weight(.medium))
+//                            .foregroundStyle(Color.accentColor)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -47,9 +47,9 @@ struct UpcomingReminderCard: View {
                                     .font(.subheadline)
                                     .lineLimit(1)
                                 Spacer(minLength: 8)
-                                Text(item.reminderDate.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+//                                Text(item.reminderDate.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
+//                                    .font(.caption)
+//                                    .foregroundStyle(.secondary)
                             }
                             .contentShape(Rectangle())
                         }

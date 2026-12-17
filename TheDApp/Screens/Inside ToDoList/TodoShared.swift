@@ -112,7 +112,7 @@ struct TDPayload: Codable {
 // MARK: - File
 
 enum TDFile {
-    /// The To Do widget. (The Reminders widget uses WidgetShare.widgetKind.)
+    /// The To Do widget. (The Reminders widget uses RMFile.widgetKind.)
     static let widgetKind = "TodoListWidget"
 
     private static let fileName = "todolist.json"

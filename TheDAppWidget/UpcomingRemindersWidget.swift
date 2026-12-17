@@ -3,7 +3,7 @@
 //  TheDAppWidget
 //
 //  Two home-screen widgets in the style of the Weather widget:
-//    - Reminders  (reminders the user allowed the app to share, see WidgetShare)
+//    - Reminders  (open reminders of the Reminder module, see RMShared)
 //    - To Do      (open to-dos of the To Do List module, see TodoShared)
 //
 //  Put one on top of the other on the home screen to make a stack. Swiping up or down on
@@ -86,22 +86,26 @@ struct UpcomingProvider: TimelineProvider {
     // MARK: Sources
 
     private struct Sources {
-        let reminders: [WidgetReminder]
+        let reminders: [RMItem]
         let todos: [TDItem]
         let problem: String?
         let todoProblem: String?
     }
 
     private func loadSources() -> Sources {
-        var reminders: [WidgetReminder] = []
+        var reminders: [RMItem] = []
         var problem: String?
 
-        switch WidgetShare.status() {
-        case .ok(let list): reminders = list
-        case .noGroup:      problem = "Can't reach the app's shared folder. Add the App Group to the widget target."
-        case .noKey:        problem = "Can't read the key. Add Keychain Sharing to both targets."
-        case .unreadable:   problem = "Shared data can't be read. Turn the switch off and on again in the app."
-        case .noData:       break
+        switch RMFile.status() {
+        case .ok(let payload):
+            if payload.showOnWidget {
+                reminders = payload.items.filter { !$0.isDone && $0.dueMoment != nil }
+            } else {
+                problem = "Turned off. Switch on \"Show on home-screen widget\" in the Reminder menu."
+            }
+        case .noGroup:    problem = "Can't reach the app's shared folder. Add the App Group to both targets."
+        case .noFile:     problem = "No reminders yet. Open Reminder in the app and add one."
+        case .unreadable: problem = "Can't read the saved reminders. Open Reminder in the app once."
         }
 
         var todos: [TDItem] = []
@@ -130,7 +134,7 @@ struct UpcomingProvider: TimelineProvider {
         let sources = loadSources()
         let calendar = Calendar.current
 
-        var moments: [Date] = sources.reminders.map(\.due).filter { $0 > now }
+        var moments: [Date] = sources.reminders.compactMap(\.dueMoment).filter { $0 > now }
         for todo in sources.todos {
             guard let due = todo.dueDate else { continue }
             if todo.hasTime, due > now {
@@ -149,10 +153,11 @@ struct UpcomingProvider: TimelineProvider {
     private func entry(at date: Date, sources: Sources, isNow: Bool) -> UpcomingEntry {
         let calendar = Calendar.current
 
-        let reminderRows = sources.reminders
-            .filter { $0.due > date }
-            .map { WidgetRow(id: "r\($0.id)", kind: .reminder, title: $0.title, due: $0.due,
-                             hasTime: true, isOverdue: false, priority: .none) }
+        let reminderRows = sources.reminders.map { item in
+            WidgetRow(id: "r\(item.id)", kind: .reminder, title: item.title, due: item.dueMoment,
+                      hasTime: item.hasTime, isOverdue: item.isOverdue(at: date),
+                      priority: Self.widgetPriority(item.priority))
+        }
 
         let todoRows = sources.todos.map {
             WidgetRow(id: "t\($0.id)", kind: .todo, title: $0.title, due: $0.dueDate,
@@ -161,7 +166,7 @@ struct UpcomingProvider: TimelineProvider {
         }
 
         let remindersToday = reminderRows.filter { row in
-            row.due.map { calendar.isDate($0, inSameDayAs: date) } ?? false
+            row.isOverdue || (row.due.map { calendar.isDate($0, inSameDayAs: date) } ?? false)
         }.count
         let todosToday = todoRows.filter { row in
             row.isOverdue || (row.due.map { calendar.isDate($0, inSameDayAs: date) } ?? false)
@@ -178,6 +183,15 @@ struct UpcomingProvider: TimelineProvider {
             todoProblem: sources.todoProblem,
             page: PagerState.current
         )
+    }
+
+    private static func widgetPriority(_ p: RMPriority) -> TDPriority {
+        switch p {
+        case .none:   return .none
+        case .low:    return .low
+        case .medium: return .medium
+        case .high:   return .high
+        }
     }
 
     private func ordered(_ rows: [WidgetRow]) -> [WidgetRow] {
@@ -574,14 +588,14 @@ struct PageWidgetView: View {
 
 struct RemindersWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShare.widgetKind, provider: UpcomingProvider()) { entry in
+        StaticConfiguration(kind: RMFile.widgetKind, provider: UpcomingProvider()) { entry in
             PageWidgetView(page: .reminders, entry: entry)
                 .containerBackground(for: .widget) {
                     Look.background(.reminders, overdue: false)
                 }
         }
         .configurationDisplayName("Reminders")
-        .description("Your upcoming reminders. Stack it with the To Do widget and swipe up to switch.")
+        .description("Your reminders from the Reminder module. Stack it with the To Do widget and swipe up to switch.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

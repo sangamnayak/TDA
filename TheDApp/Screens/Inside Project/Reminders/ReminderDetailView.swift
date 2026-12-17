@@ -30,22 +30,22 @@ struct ReminderDetailView: View {
                     }
 
                     // Re-evaluated every minute so "In 5 minutes" turns into "Passed" on its own.
-                    TimelineView(.everyMinute) { context in
-                        let status = ReminderStatus(due: item.reminderDate, now: context.date)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Remind at")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            Text(item.reminderDate.reminderLabel)
-                                .font(.title3.weight(.semibold))
-                            Label(status.text, systemImage: status.icon)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(status.color)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .background(status.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                    }
+//                    TimelineView(.everyMinute) { context in
+//                        let status = ReminderStatus(due: item.reminderDate, now: context.date)
+//                        VStack(alignment: .leading, spacing: 6) {
+//                            Text("Remind at")
+//                                .font(.footnote.weight(.semibold))
+//                                .foregroundStyle(.secondary)
+//                            Text(item.reminderDate.reminderLabel)
+//                                .font(.title3.weight(.semibold))
+//                            Label(status.text, systemImage: status.icon)
+//                                .font(.subheadline.weight(.medium))
+//                                .foregroundStyle(status.color)
+//                        }
+//                        .frame(maxWidth: .infinity, alignment: .leading)
+//                        .padding(16)
+//                        .background(status.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+//                    }
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Description")

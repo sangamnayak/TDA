@@ -3,7 +3,7 @@
 //  TheDApp
 //
 //  UI for creating a document from selected project items.
-//  Tabs: Status, To Do, Note, Reminders. Status and To Do are expandable: you pick the
+//  Tabs: Status, To Do, Note. Status and To Do are expandable: you pick the
 //  items inside them. Items can be ticked in several tabs at once.
 //  "Start" opens a sheet with everything selected. "Continue" there asks for a document
 //  name, then opens Claude (see ClaudeChatFlow.swift) with the data in the message box.
@@ -25,7 +25,7 @@ private struct DocSelectedRow: Identifiable {
     var isDone: Bool? = nil       // to-do tasks only
 }
 
-/// Turns the set of selected ids into rows. Works for notes, reminders,
+/// Turns the set of selected ids into rows. Works for notes,
 /// status items (entries) and to-do tasks.
 private enum DocSelection {
     static func rows(data: ProjectDataStore, todo: ToDoDataStore, status: StatusDataStore,
@@ -51,11 +51,11 @@ private enum DocSelection {
                                          context: "\(parent) · \(day)", isDone: task.isDone))
         }
 
-        // Notes and reminders
-        for item in data.items where (item.kind == .note || item.kind == .reminder) && selected.contains(item.id) {
+        // Notes
+        for item in data.items where item.kind == .note && selected.contains(item.id) {
             result.append(DocSelectedRow(id: item.id, kind: item.kind, icon: item.content.symbol,
                                          title: item.content.title, details: item.content.details,
-                                         context: item.kind == .reminder ? item.reminderDate.reminderLabel : ""))
+                                         context: ""))
         }
 
         let order = ItemKind.allCases
@@ -185,10 +185,9 @@ struct DocumentCreationScreen: View {
         }
     }
 
-    /// Notes / Reminders for the current tab.
+    /// Notes for the current tab.
     private var flatItems: [ProjectItem] {
-        var list = data.items(of: tab)
-        if tab == .reminder { list = list.sortedByReminder() }
+        let list = data.items(of: tab)
         guard !words.isEmpty else { return list }
         return list.filter { matches([$0.content.title, $0.content.details]) }
     }
@@ -523,7 +522,7 @@ struct DocumentCreationScreen: View {
     }
 }
 
-// MARK: - Note / Reminder row
+// MARK: - Note row
 
 private struct FlatItemRow: View {
     let item: ProjectItem
@@ -538,11 +537,6 @@ private struct FlatItemRow: View {
                 .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
 
             VStack(alignment: .leading, spacing: 4) {
-                if item.kind == .reminder {
-                    Label(item.reminderDate.reminderLabel, systemImage: "bell")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 Text(item.content.title).font(.headline)
                 Text(item.content.details)
                     .font(.subheadline)
