@@ -54,6 +54,7 @@ enum UserStore {
         WidgetShare.removeAll()                     // old widget copy of project reminders, if any
         RMFile.erase()                              // the Reminder module's reminders
         RMNotifier.sync([])                         // and their notifications
+        BGFile.erase()                              // the Budget module's encrypted data
         guard let bundleID = Bundle.main.bundleIdentifier else { return }
         let seen = hasSeenIntro
         defaults.removePersistentDomain(forName: bundleID)

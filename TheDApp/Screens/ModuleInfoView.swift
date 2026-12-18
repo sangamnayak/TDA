@@ -61,6 +61,21 @@ extension AppModule {
                     "Snooze from the notification when you are busy, without opening the app.",
                     "Overdue reminders stay in red until you deal with them."
                 ])
+        case .budget:
+            return ModuleGuide(
+                whatItDoes: "Your money in one place: what you add each month, what you spend every day, costs shared with friends, and Udhari (money given and borrowed). Everything is encrypted with a key you set the first time you open it. The key is never saved, so if you forget it the data cannot be recovered.",
+                howToUse: [
+                    "The first time, set an encryption key. Next time, type it to open Budget.",
+                    "Tap Edit in the summary to enter the money you added in each month.",
+                    "Use + in Daily expenses to add a title, item and amount. Swipe to delete.",
+                    "Use + in Group spends to create an activity and group, add people, then tap a person to add what they paid. Calculate shows who pays whom to settle up equally. Generate PDF lets you share the result.",
+                    "In Udhari choose Have given or Borrowed, add a person with the reason, amount and date, and swipe right on a line when it is returned."
+                ],
+                whyUseful: [
+                    "Know how much you have saved and what is left this month.",
+                    "Split trip and party costs fairly with the fewest payments.",
+                    "Never forget who owes you, or whom you owe."
+                ])
         case .health:
             return ModuleGuide(
                 whatItDoes: "Planned: a place to look after your health and track how you feel over time.",
