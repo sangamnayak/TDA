@@ -35,6 +35,7 @@ struct BudgetModuleView: View {
             }
             .bgScreen()
         }
+        .onAppear { store.generateMonthlyBills() }
         .sheet(isPresented: $showEditMonths) { BudgetEditMonthsSheet(store: store) }
     }
 
@@ -49,9 +50,10 @@ struct BudgetModuleView: View {
                     BGCard(icon: "cart.fill", color: BGColor.expenses, title: "Daily expenses",
                            subtitle: "\(BGMoney.text(store.expensesTotal(in: now))) spent this month", showsChevron: true)
                 }
-                NavigationLink { BudgetBillingScreen() } label: {
-                    BGCard(icon: "doc.text.fill", color: BGColor.billing, title: "Billing",
-                           subtitle: "Coming soon", showsChevron: true)
+                NavigationLink { BudgetBillingScreen(store: store) } label: {
+                    BGCard(icon: "doc.text.fill", color: store.unpaidBillCount > 0 ? .red : BGColor.billing,
+                           title: "Billing", subtitle: billingDetail, showsChevron: true,
+                           tint: store.unpaidBillCount > 0 ? .red : nil)
                 }
                 NavigationLink { BudgetGroupsScreen(store: store) } label: {
                     BGCard(icon: "person.3.fill", color: BGColor.groups, title: "Group spends",
@@ -67,6 +69,12 @@ struct BudgetModuleView: View {
             .buttonStyle(.plain)
             .padding()
         }
+    }
+
+    private var billingDetail: String {
+        if store.data.bills.isEmpty { return "Bills and their monthly amounts" }
+        let n = store.unpaidBillCount
+        return n == 0 ? "All bills paid" : "\(n) not paid"
     }
 
     private var udhariDetail: String {

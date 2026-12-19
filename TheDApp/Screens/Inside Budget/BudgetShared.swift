@@ -69,13 +69,14 @@ struct BGCard<Extra: View>: View {
     var subtitle: String?
     var actions: [BGAction]
     var showsChevron: Bool
+    var tint: Color?
     @ViewBuilder var extra: () -> Extra
 
     init(icon: String, color: Color, title: String, subtitle: String? = nil,
-         actions: [BGAction] = [], showsChevron: Bool = false,
+         actions: [BGAction] = [], showsChevron: Bool = false, tint: Color? = nil,
          @ViewBuilder extra: @escaping () -> Extra) {
         self.icon = icon; self.color = color; self.title = title; self.subtitle = subtitle
-        self.actions = actions; self.showsChevron = showsChevron; self.extra = extra
+        self.actions = actions; self.showsChevron = showsChevron; self.tint = tint; self.extra = extra
     }
 
     var body: some View {
@@ -110,6 +111,10 @@ struct BGCard<Extra: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+        .background {
+            // A soft, see-through colour (used for bills that are not paid). It sits on top of the card colour.
+            if let tint { RoundedRectangle(cornerRadius: 16).fill(tint.opacity(0.18)) }
+        }
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .overlay(alignment: .topTrailing) {
@@ -132,9 +137,9 @@ struct BGCard<Extra: View>: View {
 
 extension BGCard where Extra == EmptyView {
     init(icon: String, color: Color, title: String, subtitle: String? = nil,
-         actions: [BGAction] = [], showsChevron: Bool = false) {
+         actions: [BGAction] = [], showsChevron: Bool = false, tint: Color? = nil) {
         self.init(icon: icon, color: color, title: title, subtitle: subtitle,
-                  actions: actions, showsChevron: showsChevron) { EmptyView() }
+                  actions: actions, showsChevron: showsChevron, tint: tint) { EmptyView() }
     }
 }
 

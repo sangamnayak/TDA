@@ -119,14 +119,3 @@ struct BudgetAddExpenseSheet: View {
         .presentationDetents([.medium])
     }
 }
-
-struct BudgetBillingScreen: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            BGHeader(title: "Billing")
-            BGEmptyState(icon: "doc.text", title: "Coming soon",
-                         message: "Bills and due dates will arrive in a future update.")
-        }
-        .bgScreen()
-    }
-}

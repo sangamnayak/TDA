@@ -63,13 +63,14 @@ extension AppModule {
                 ])
         case .budget:
             return ModuleGuide(
-                whatItDoes: "Your money in one place: what you add each month, what you spend every day, costs shared with friends, and Udhari (money given and borrowed). Everything is encrypted with a key you set the first time you open it. The key is never saved, so if you forget it the data cannot be recovered.",
+                whatItDoes: "Your money in one place: what you add each month, what you spend every day, bills, costs shared with friends, and Udhari (money given and borrowed). Everything is encrypted with a key you set the first time you open it. The key is never saved, so if you forget it the data cannot be recovered.",
                 howToUse: [
                     "The first time, set an encryption key. Next time, type it to open Budget.",
                     "Tap Edit in the summary to enter the money you added in each month.",
-                    "Use + in Daily expenses to add a title, item and amount. Swipe to delete.",
-                    "Use + in Group spends to create an activity and group, add people, then tap a person to add what they paid. Calculate shows who pays whom to settle up equally. Generate PDF lets you share the result.",
-                    "In Udhari choose Have given or Borrowed, add a person with the reason, amount and date, and swipe right on a line when it is returned."
+                    "Daily expenses: tap Add Expense for a title, item and amount. Use the ⋯ menu on a card to delete it.",
+                    "Billing: tap Create Bill (a title and a symbol), for example Electricity Bill or Vehicle maintenance. Open it and tap Add Item for each place or vehicle. Inside an item, tap Add Amount to save what you paid, with its date and time. On the 1st of every month each item gets a new unpaid bill in red. Add its amount to mark it paid. Use the switch inside the item to turn this ON or OFF.",
+                    "Group spends: tap Create Group Spend. You are added automatically. Add people, tap a person to add what they paid, then Calculate to settle up equally or Generate PDF to share it.",
+                    "Udhari: choose Have given or Borrowed and add a person with the reason, amount and date. Open the person and tap Add return to record part payments. It completes by itself when all of it is back."
                 ],
                 whyUseful: [
                     "Know how much you have saved and what is left this month.",

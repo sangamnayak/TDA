@@ -70,6 +70,7 @@ final class BudgetStore {
             data = BGData()
         }
         isUnlocked = true
+        generateMonthlyBills()
         return true
     }
 
@@ -122,6 +123,13 @@ final class BudgetStore {
             return mine > 0 ? Flow(date: g.date, amount: mine) : nil
         }
     }
+    /// Bills that have been paid (the date and time the amount was saved).
+    private var billOut: [Flow] {
+        data.bills.flatMap { $0.items }.flatMap { $0.records }.compactMap { r in
+            guard let amount = r.amount, let at = r.paidAt else { return nil }
+            return Flow(date: at, amount: amount)
+        }
+    }
     private var expenseOut: [Flow] { data.expenses.map { Flow(date: $0.date, amount: $0.amount) } }
 
     private func sum(_ flows: [Flow], month key: String) -> Double {
@@ -133,7 +141,7 @@ final class BudgetStore {
     private func total(_ flows: [Flow]) -> Double { flows.reduce(0) { $0 + $1.amount } }
 
     var totalAdded: Double { data.monthly.values.reduce(0, +) + total(udhariIn) }
-    var totalSpent: Double { total(expenseOut) + total(groupOut) + total(udhariOut) }
+    var totalSpent: Double { total(expenseOut) + total(groupOut) + total(udhariOut) + total(billOut) }
     var totalSaved: Double { totalAdded - totalSpent }
 
     func added(in date: Date) -> Double {
@@ -143,7 +151,7 @@ final class BudgetStore {
 
     func spent(in date: Date) -> Double {
         let k = BGMonth.key(date)
-        return sum(expenseOut, month: k) + sum(groupOut, month: k) + sum(udhariOut, month: k)
+        return sum(expenseOut, month: k) + sum(groupOut, month: k) + sum(udhariOut, month: k) + sum(billOut, month: k)
     }
 
     /// Only the Daily expenses of a month.
@@ -153,7 +161,7 @@ final class BudgetStore {
     func opening(for date: Date) -> Double {
         let k = BGMonth.key(date)
         let addedBefore = data.monthly.filter { $0.key < k }.values.reduce(0, +) + sum(udhariIn, before: k)
-        let spentBefore = sum(expenseOut, before: k) + sum(groupOut, before: k) + sum(udhariOut, before: k)
+        let spentBefore = sum(expenseOut, before: k) + sum(groupOut, before: k) + sum(udhariOut, before: k) + sum(billOut, before: k)
         return addedBefore - spentBefore
     }
 
@@ -225,6 +233,93 @@ final class BudgetStore {
         mutate(group) { g in
             if let i = g.people.firstIndex(where: { $0.id == person }) { g.people[i].spends.removeAll { $0.id == s } }
         }
+    }
+
+    // MARK: Billing
+
+    var unpaidBillCount: Int { data.bills.reduce(0) { $0 + $1.unpaidCount } }
+    func bill(_ id: UUID) -> BGBill? { data.bills.first { $0.id == id } }
+    func item(_ id: UUID, in bill: UUID) -> BGBillItem? { self.bill(bill)?.items.first { $0.id == id } }
+
+    private func mutateBill(_ id: UUID, _ change: (inout BGBill) -> Void) {
+        guard let i = data.bills.firstIndex(where: { $0.id == id }) else { return }
+        change(&data.bills[i])
+        save()
+    }
+    private func mutateItem(_ item: UUID, in bill: UUID, _ change: (inout BGBillItem) -> Void) {
+        mutateBill(bill) { b in
+            if let j = b.items.firstIndex(where: { $0.id == item }) { change(&b.items[j]) }
+        }
+    }
+
+    // Bills (kinds)
+    func addBill(title: String, symbol: String) { data.bills.append(BGBill(title: title, symbol: symbol)); save() }
+    func updateBill(_ id: UUID, title: String, symbol: String) {
+        mutateBill(id) { $0.title = title; $0.symbol = symbol }
+    }
+    func deleteBill(_ id: UUID) { data.bills.removeAll { $0.id == id }; save() }
+
+    // Items (places, vehicles...)
+    func addItem(to bill: UUID, name: String, detail: String, auto: Bool) {
+        mutateBill(bill) {
+            $0.items.append(BGBillItem(name: name, detail: detail, autoMonthly: auto,
+                                       lastAutoMonth: BGMonth.key(Date())))
+        }
+    }
+    func updateItem(_ item: UUID, in bill: UUID, name: String, detail: String) {
+        mutateItem(item, in: bill) { $0.name = name; $0.detail = detail }
+    }
+    func deleteItem(_ item: UUID, in bill: UUID) {
+        mutateBill(bill) { $0.items.removeAll { $0.id == item } }
+    }
+    /// Turning it ON starts from this month, so old months are not filled in.
+    func setAutoBill(item: UUID, in bill: UUID, on: Bool) {
+        mutateItem(item, in: bill) { $0.autoMonthly = on; $0.lastAutoMonth = BGMonth.key(Date()) }
+    }
+
+    /// Makes a new unpaid bill for every month that has started since the last time (the 1st of each month).
+    /// Runs when Budget opens and when the Billing screens appear.
+    func generateMonthlyBills(now: Date = Date()) {
+        let current = BGMonth.key(now)
+        var changed = false
+        for i in data.bills.indices {
+            for j in data.bills[i].items.indices {
+                var it = data.bills[i].items[j]
+                if it.lastAutoMonth >= current { continue }
+                if it.autoMonthly {
+                    var m = BGMonth.adding(months: 1, to: BGMonth.date(fromKey: it.lastAutoMonth))
+                    while BGMonth.key(m) <= current {
+                        if !it.records.contains(where: { BGMonth.key($0.period) == BGMonth.key(m) }) {
+                            it.records.append(BGBillRecord(period: m))
+                        }
+                        m = BGMonth.adding(months: 1, to: m)
+                    }
+                }
+                it.lastAutoMonth = current
+                data.bills[i].items[j] = it
+                changed = true
+            }
+        }
+        if changed { save() }
+    }
+
+    /// Saves an amount with its date and time. Editing changes that record. Adding fills
+    /// an unpaid bill of the same month if there is one, otherwise makes a new record.
+    func savePayment(bill: UUID, item: UUID, record: UUID?, amount: Double, at date: Date) {
+        mutateItem(item, in: bill) { it in
+            if let record, let k = it.records.firstIndex(where: { $0.id == record }) {
+                it.records[k].amount = amount
+                it.records[k].paidAt = date
+            } else if let k = it.records.firstIndex(where: { !$0.isPaid && BGMonth.key($0.period) == BGMonth.key(date) }) {
+                it.records[k].amount = amount
+                it.records[k].paidAt = date
+            } else {
+                it.records.append(BGBillRecord(period: BGMonth.start(date), amount: amount, paidAt: date))
+            }
+        }
+    }
+    func deleteRecord(_ record: UUID, item: UUID, bill: UUID) {
+        mutateItem(item, in: bill) { $0.records.removeAll { $0.id == record } }
     }
 
     // MARK: Udhari

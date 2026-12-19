@@ -212,6 +212,70 @@ struct BGUdhariPerson: Identifiable, Codable, Hashable {
     var pending: Double { entries.reduce(0) { $0 + $1.remaining } }
 }
 
+// MARK: - Bills
+
+/// One month's bill (or one payment) inside a Bill. Unpaid until an amount is added.
+struct BGBillRecord: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var period: Date                 // the 1st of the month this bill belongs to
+    var amount: Double? = nil        // nil = not paid yet
+    var paidAt: Date? = nil          // date and time the amount was saved
+    var isPaid: Bool { amount != nil }
+}
+
+/// One place or thing inside a bill, e.g. "Home connection" under Electricity Bill,
+/// or "Activa" under Vehicle maintenance. It has its own monthly bills and amounts.
+struct BGBillItem: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var name: String
+    var detail: String = ""          // e.g. consumer number or vehicle number
+    var autoMonthly = true           // make a new unpaid bill on the 1st of every month
+    var lastAutoMonth: String        // "yyyy-MM" up to which monthly bills were made
+    var records: [BGBillRecord] = []
+
+    var unpaidCount: Int { records.filter { !$0.isPaid }.count }
+    var paidTotal: Double { records.reduce(0) { $0 + ($1.amount ?? 0) } }
+}
+
+/// A kind of bill (title + symbol) that holds one or more items.
+struct BGBill: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var title: String
+    var symbol: String
+    var items: [BGBillItem] = []
+
+    var unpaidCount: Int { items.reduce(0) { $0 + $1.unpaidCount } }
+    var paidTotal: Double { items.reduce(0) { $0 + $1.paidTotal } }
+
+    init(title: String, symbol: String) { self.title = title; self.symbol = symbol }
+
+    // Bills saved before items existed kept their records directly. They move into one item called "Main".
+    enum CodingKeys: String, CodingKey { case id, title, symbol, items, autoMonthly, lastAutoMonth, records }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        symbol = try c.decode(String.self, forKey: .symbol)
+        if let saved = try c.decodeIfPresent([BGBillItem].self, forKey: .items) {
+            items = saved
+        } else {
+            let auto = try c.decodeIfPresent(Bool.self, forKey: .autoMonthly) ?? true
+            let last = try c.decodeIfPresent(String.self, forKey: .lastAutoMonth) ?? BGMonth.key(Date())
+            let recs = try c.decodeIfPresent([BGBillRecord].self, forKey: .records) ?? []
+            items = [BGBillItem(name: "Main", autoMonthly: auto, lastAutoMonth: last, records: recs)]
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(symbol, forKey: .symbol)
+        try c.encode(items, forKey: .items)
+    }
+}
+
 // MARK: - Everything, in one encrypted file
 
 struct BGData: Codable {
@@ -219,6 +283,20 @@ struct BGData: Codable {
     var expenses: [BGExpense] = []
     var groups: [BGGroup] = []
     var udhari: [BGUdhariPerson] = []
+    var bills: [BGBill] = []
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey { case monthly, expenses, groups, udhari, bills }
+    // Older saved files have no "bills"; every part is optional so nothing is lost.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        monthly = try c.decodeIfPresent([String: Double].self, forKey: .monthly) ?? [:]
+        expenses = try c.decodeIfPresent([BGExpense].self, forKey: .expenses) ?? []
+        groups = try c.decodeIfPresent([BGGroup].self, forKey: .groups) ?? []
+        udhari = try c.decodeIfPresent([BGUdhariPerson].self, forKey: .udhari) ?? []
+        bills = try c.decodeIfPresent([BGBill].self, forKey: .bills) ?? []
+    }
 }
 
 enum BGMonth {
@@ -229,5 +307,16 @@ enum BGMonth {
     static func key(year: Int, month: Int) -> String { String(format: "%04d-%02d", year, month) }
     static func start(_ date: Date) -> Date {
         Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: date)) ?? date
+    }
+    /// "2026-12" -> 1 Dec 2026
+    static func date(fromKey key: String) -> Date {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2,
+              let d = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: 1))
+        else { return start(Date()) }
+        return d
+    }
+    static func adding(months: Int, to date: Date) -> Date {
+        Calendar.current.date(byAdding: .month, value: months, to: date) ?? date
     }
 }
