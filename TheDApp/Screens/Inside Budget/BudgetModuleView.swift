@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct BudgetModuleView: View {
     @Environment(\.dismiss) private var dismiss
@@ -134,6 +135,18 @@ struct BudgetKeyGate: View {
     @State private var error: String?
     @State private var showReset = false
 
+    // Backup: export the sealed data, or import a file when Budget is empty
+    @State private var exportDocument = BudgetExportDocument()
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var pendingImport: BudgetTransfer.Package?
+    @State private var showImportKey = false
+    @State private var importKey = ""
+    @State private var showWrongImportKey = false
+    @State private var infoTitle = ""
+    @State private var infoMessage = ""
+    @State private var showInfo = false
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -169,14 +182,47 @@ struct BudgetKeyGate: View {
                 if store.isSetUp {
                     BGPrimaryButton(title: "Unlock", action: unlock)
                         .disabled(key.isEmpty)
+                    BGSecondaryButton(title: "Export Budget", icon: "square.and.arrow.up", action: exportBudget)
                     Button("Forgot key? Erase Budget data", role: .destructive) { showReset = true }
                         .font(.subheadline)
                 } else {
                     BGPrimaryButton(title: "Set Key and Open", action: setKey)
                         .disabled(key.isEmpty || confirm.isEmpty)
+                    // Budget is empty, so a backup can be brought back.
+                    BGSecondaryButton(title: "Import Budget", icon: "square.and.arrow.down") { showImporter = true }
                 }
             }
             .padding()
+        }
+        .fileExporter(isPresented: $showExporter, document: exportDocument,
+                      contentType: BudgetTransfer.fileType, defaultFilename: BudgetTransfer.fileName) { result in
+            switch result {
+            case .success:
+                present("Exported", "Keep the file and your Budget key safe. You need both to bring this data back.")
+            case .failure(let error):
+                present("Export failed", error.localizedDescription)
+            }
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.data]) { result in
+            handlePicked(result)
+        }
+        .alert("Import Budget", isPresented: $showImportKey) {
+            SecureField("Encryption key", text: $importKey)
+            Button("Import") { runImport() }
+            Button("Cancel", role: .cancel) { pendingImport = nil; importKey = "" }
+        } message: {
+            Text("Enter the Budget key this file was exported with.")
+        }
+        .alert("Incorrect encryption key", isPresented: $showWrongImportKey) {
+            Button("Try Again") { DispatchQueue.main.async { showImportKey = true } }
+            Button("Cancel", role: .cancel) { pendingImport = nil }
+        } message: {
+            Text("That key can't open this file.")
+        }
+        .alert(infoTitle, isPresented: $showInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(infoMessage)
         }
         .alert("Erase all Budget data?", isPresented: $showReset) {
             Button("Erase", role: .destructive) { store.eraseEverything(); key = ""; error = nil }
@@ -191,6 +237,58 @@ struct BudgetKeyGate: View {
             .textContentType(.password)
             .padding(14)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func present(_ title: String, _ message: String) {
+        infoTitle = title; infoMessage = message; showInfo = true
+    }
+
+    private func exportBudget() {
+        do {
+            exportDocument = BudgetExportDocument(data: try store.exportFile())
+            Haptics.right()
+            showExporter = true
+        } catch {
+            present("Export failed", error.localizedDescription)
+        }
+    }
+
+    private func handlePicked(_ result: Result<URL, Error>) {
+        switch result {
+        case .failure(let error):
+            present("Couldn't open the file", error.localizedDescription)
+        case .success(let url):
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url), let package = try? BudgetTransfer.unpack(data) else {
+                present("Not a Budget file", BudgetTransferError.notABudgetFile.localizedDescription)
+                return
+            }
+            pendingImport = package
+            importKey = ""
+            DispatchQueue.main.async { showImportKey = true }
+        }
+    }
+
+    private func runImport() {
+        defer { importKey = "" }
+        guard let package = pendingImport else { return }
+        do {
+            try BudgetTransfer.check(package, keyText: importKey)
+            if store.install(package, keyText: importKey) {
+                pendingImport = nil
+                Haptics.adding(); Sounds.right()
+            } else {
+                present("Import failed", "The file could not be opened.")
+            }
+        } catch BudgetTransferError.wrongKey {
+            Haptics.wrong(); Sounds.wrong()
+            showWrongImportKey = true
+        } catch {
+            Haptics.wrong()
+            pendingImport = nil
+            present("Import failed", error.localizedDescription)
+        }
     }
 
     private func unlock() {

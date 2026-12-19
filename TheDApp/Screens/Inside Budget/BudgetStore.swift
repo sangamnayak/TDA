@@ -34,7 +34,7 @@ final class BudgetStore {
     private(set) var data = BGData()
     private var key: SymmetricKey?
 
-    private static let verifierText = "TDA-BUDGET-OK"
+    static let verifierText = "TDA-BUDGET-OK"
 
     init() {
         isSetUp = UserDefaults.standard.data(forKey: BGFile.verifierKey) != nil
@@ -76,6 +76,28 @@ final class BudgetStore {
 
     /// Closes Budget: the key and the data leave memory.
     func lock() { key = nil; data = BGData(); isUnlocked = false }
+
+    // MARK: Backup
+
+    /// The sealed data as it is on disk, ready to export. Needs no key.
+    func exportFile() throws -> Data {
+        guard let salt = UserDefaults.standard.data(forKey: BGFile.saltKey),
+              let verifier = UserDefaults.standard.data(forKey: BGFile.verifierKey) else {
+            throw BudgetTransferError.nothingToExport
+        }
+        let sealed = (try? Data(contentsOf: BGFile.url)) ?? Data()
+        return try BudgetTransfer.pack(.init(salt: salt, verifier: verifier, sealed: sealed))
+    }
+
+    /// Installs a backup (the caller has already checked the key with BudgetTransfer.check) and opens it.
+    func install(_ p: BudgetTransfer.Package, keyText: String) -> Bool {
+        UserDefaults.standard.set(p.salt, forKey: BGFile.saltKey)
+        UserDefaults.standard.set(p.verifier, forKey: BGFile.verifierKey)
+        if p.sealed.isEmpty { try? FileManager.default.removeItem(at: BGFile.url) }
+        else { try? p.sealed.write(to: BGFile.url, options: [.atomic, .completeFileProtection]) }
+        isSetUp = true
+        return unlock(keyText)
+    }
 
     /// For a forgotten key: the data cannot be recovered, so it is erased.
     func eraseEverything() {
