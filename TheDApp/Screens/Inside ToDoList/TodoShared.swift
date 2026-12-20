@@ -127,6 +127,9 @@ enum TDFile {
         return support.appendingPathComponent(fileName)
     }
 
+    /// Where the to-dos file is. Used by the full backup.
+    static var storageURL: URL { url }
+
     /// Why the widget has (or hasn't) got to-dos. Lets the widget say what is wrong instead of just "empty".
     enum Status {
         case ok(TDPayload)
@@ -147,6 +150,16 @@ enum TDFile {
         decoder.dateDecodingStrategy = .iso8601
         guard let payload = try? decoder.decode(TDPayload.self, from: data) else { return .unreadable }
         return .ok(payload)
+    }
+
+    /// The saved file exactly as it is on disk (used by the full backup).
+    static func rawData() -> Data? { try? Data(contentsOf: url) }
+
+    /// Puts a file from a backup back, then refreshes the widget.
+    static func restoreRaw(_ data: Data) {
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: "TheDAppPagerWidget")
     }
 
     static func load() -> TDPayload {

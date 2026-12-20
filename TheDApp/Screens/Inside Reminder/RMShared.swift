@@ -33,6 +33,9 @@ enum RMFile {
         (sharedFolder ?? appSupport).appendingPathComponent(fileName)
     }
 
+    /// Where the reminders file is. Used by the full backup.
+    static var storageURL: URL { url }
+
     /// False means the file is in the app's private folder, which the widget can't read.
     static var isSharedWithWidget: Bool { sharedFolder != nil }
 
@@ -50,6 +53,16 @@ enum RMFile {
         guard var payload = try? JSONDecoder().decode(RMPayload.self, from: data) else { return .unreadable }
         if !payload.lists.contains(where: { $0.id == RMList.inboxID }) { payload.lists.insert(.inbox, at: 0) }
         return .ok(payload)
+    }
+
+    /// The saved file exactly as it is on disk (used by the full backup).
+    static func rawData() -> Data? { try? Data(contentsOf: url) }
+
+    /// Puts a file from a backup back, then refreshes the widgets.
+    static func restoreRaw(_ data: Data) {
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: "TheDAppPagerWidget")
     }
 
     static func load() -> RMPayload {
