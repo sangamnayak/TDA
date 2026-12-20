@@ -8,6 +8,8 @@
 
 import SwiftUI
 import UIKit
+import PDFKit
+import UniformTypeIdentifiers
 
 // MARK: - Groups list screen
 
@@ -104,9 +106,20 @@ struct BudgetGroupView: View {
 
     @State private var showAddPerson = false
     @State private var newName = ""
-    @State private var showSettle = false
-    @State private var pdfURL: URL?
-    @State private var showShare = false
+    @State private var sheet: GroupSheet?
+    @State private var showPDFError = false
+
+    /// One sheet at a time: the settle-up answer or the PDF preview.
+    private enum GroupSheet: Identifiable {
+        case settle
+        case pdf(URL)
+        var id: String {
+            switch self {
+            case .settle: return "settle"
+            case .pdf(let url): return "pdf-" + url.lastPathComponent
+            }
+        }
+    }
     @State private var selected: BGID?
 
     private var group: BGGroup? { store.group(groupID) }
@@ -150,10 +163,13 @@ struct BudgetGroupView: View {
                 VStack(spacing: 10) {
                     BGPrimaryButton(title: "Add Person") { newName = ""; showAddPerson = true }
                     HStack(spacing: 10) {
-                        BGSecondaryButton(title: "Calculate", icon: "equal.circle") { showSettle = true }
+                        BGSecondaryButton(title: "Calculate", icon: "equal.circle") { sheet = .settle }
                         BGSecondaryButton(title: "Generate PDF", icon: "doc.richtext") {
-                            pdfURL = BudgetPDF.make(group: group)
-                            showShare = pdfURL != nil
+                            if let url = BudgetPDF.make(group: group) {
+                                sheet = .pdf(url)
+                            } else {
+                                showPDFError = true
+                            }
                         }
                     }
                     .disabled(group.people.count < 2)
@@ -172,11 +188,18 @@ struct BudgetGroupView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(isPresented: $showSettle) {
-            if let group { BudgetSettleSheet(group: group) }
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .settle:
+                if let group { BudgetSettleSheet(group: group) }
+            case .pdf(let url):
+                BudgetPDFPreviewSheet(url: url)
+            }
         }
-        .sheet(isPresented: $showShare) {
-            if let pdfURL { BudgetShareSheet(items: [pdfURL]).presentationDetents([.medium, .large]) }
+        .alert("Couldn't create the PDF", isPresented: $showPDFError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
         }
         .navigationDestination(item: $selected) {
             BudgetPersonSpendView(store: store, groupID: groupID, personID: $0.id)
@@ -203,6 +226,8 @@ struct BudgetPersonSpendView: View {
     @State private var showAdd = false
     @State private var title = ""
     @State private var amount = ""
+    @State private var showShort = false
+    @State private var pending: BGSpend?
 
     private var person: BGPerson? { store.group(groupID)?.people.first { $0.id == personID } }
 
@@ -255,14 +280,31 @@ struct BudgetPersonSpendView: View {
             Button("Add") {
                 let t = title.trimmingCharacters(in: .whitespaces)
                 if !t.isEmpty, let v = BGMoney.parse(amount), v > 0 {
-                    store.addSpend(BGSpend(title: t, amount: v), person: personID, group: groupID)
-                    Haptics.adding(); Sounds.adding()
+                    let spend = BGSpend(title: t, amount: v)
+                    // What I pay comes out of my money, so check there is enough.
+                    if person?.isMe == true, let date = store.group(groupID)?.date,
+                       store.shortfall(for: v, on: date) > 0 {
+                        pending = spend
+                        DispatchQueue.main.async { showShort = true }
+                    } else {
+                        commit(spend)
+                    }
                 } else {
                     Haptics.wrong()
                 }
             }
             Button("Cancel", role: .cancel) {}
         }
+        .shortfallAlert(store: store, isPresented: $showShort, amount: pending?.amount ?? 0,
+                        date: store.group(groupID)?.date ?? Date()) {
+            if let pending { commit(pending) }
+        }
+    }
+
+    private func commit(_ spend: BGSpend) {
+        store.addSpend(spend, person: personID, group: groupID)
+        pending = nil
+        Haptics.adding(); Sounds.adding()
     }
 }
 
@@ -411,5 +453,96 @@ enum BudgetPDF {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(safe.isEmpty ? "Group spend" : safe) - Settle up.pdf")
         do { try data.write(to: url, options: .atomic); return url } catch { return nil }
+    }
+}
+
+// MARK: - PDF preview with Share and Save
+
+/// Shows the PDF page(s) and lets the user share it or save it to Files.
+struct BudgetPDFPreviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let url: URL
+
+    @State private var showSaver = false
+    @State private var saveDocument = BudgetPDFDocument()
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                BudgetPDFView(url: url)
+                    .background(Color(.systemGray5))
+
+                HStack(spacing: 10) {
+                    ShareLink(item: url) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+
+                    Button {
+                        Haptics.selection()
+                        if let data = try? Data(contentsOf: url) {
+                            saveDocument = BudgetPDFDocument(data: data)
+                            showSaver = true
+                        } else {
+                            message = "Couldn't read the PDF."
+                        }
+                    } label: {
+                        Label("Save PDF", systemImage: "square.and.arrow.down")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                }
+                .padding()
+            }
+            .navigationTitle("PDF")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .fileExporter(isPresented: $showSaver, document: saveDocument, contentType: .pdf,
+                          defaultFilename: url.deletingPathExtension().lastPathComponent) { result in
+                switch result {
+                case .success: Haptics.right(); message = "Saved."
+                case .failure(let error): message = error.localizedDescription
+                }
+            }
+            .alert(message ?? "", isPresented: Binding(get: { message != nil },
+                                                       set: { if !$0 { message = nil } })) {
+                Button("OK", role: .cancel) {}
+            }
+        }
+    }
+}
+
+struct BudgetPDFView: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.document = PDFDocument(url: url)
+        return view
+    }
+    func updateUIView(_ view: PDFView, context: Context) {}
+}
+
+struct BudgetPDFDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.pdf] }
+    static var writableContentTypes: [UTType] { [.pdf] }
+
+    var data: Data
+    init(data: Data = Data()) { self.data = data }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }

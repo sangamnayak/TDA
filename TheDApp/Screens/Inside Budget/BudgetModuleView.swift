@@ -15,6 +15,7 @@ struct BudgetModuleView: View {
 
     @State private var store = BudgetStore()
     @State private var showEditMonths = false
+    @State private var showExport = false
 
     private let now = Date()
 
@@ -24,6 +25,7 @@ struct BudgetModuleView: View {
                 BGHeader(title: "Budget") {
                     if store.isUnlocked {
                         Menu {
+                            Button("Export as Doc", systemImage: "doc.richtext") { showExport = true }
                             Button("Lock Budget", systemImage: "lock.fill") { store.lock() }
                         } label: { Image(systemName: "ellipsis.circle") }
                     }
@@ -38,6 +40,7 @@ struct BudgetModuleView: View {
         }
         .onAppear { store.generateMonthlyBills() }
         .sheet(isPresented: $showEditMonths) { BudgetEditMonthsSheet(store: store) }
+        .sheet(isPresented: $showExport) { BudgetExportSheet(store: store, name: session.userName) }
     }
 
     // MARK: Home
@@ -94,6 +97,10 @@ struct BudgetModuleView: View {
                         Text(session.userName.isEmpty ? "You" : session.userName).font(.headline)
                     }
                     Spacer()
+                    NavigationLink { BudgetIncomeScreen(store: store) } label: {
+                        Text("Other income")
+                    }
+                    .buttonStyle(.bordered).controlSize(.small)
                     Button("Edit") { Haptics.selection(); showEditMonths = true }
                         .buttonStyle(.bordered).controlSize(.small)
                 }
@@ -109,8 +116,11 @@ struct BudgetModuleView: View {
                     }
                     GridRow {
                         stat("This month spent", store.spent(in: now))
-                        stat("Left this month",
-                             store.opening(for: now) + store.added(in: now) - store.spent(in: now))
+                        stat("Left this month", store.left(for: now))
+                    }
+                    GridRow {
+                        stat("Other income left", store.otherIncomeLeft)
+                        stat("Used from other income", store.incomeUsed(in: now))
                     }
                 }
             }
@@ -330,7 +340,7 @@ struct BudgetEditMonthsSheet: View {
                 Section {
                     Stepper("Year  \(String(year))", value: $year, in: 2000...2100)
                 } footer: {
-                    Text("Enter the money you added (for example your salary or pocket money) in each month.")
+                    Text("Enter your fixed monthly income (for example your salary) for each month. Money from outside it goes in Other income.")
                 }
                 Section {
                     ForEach(0..<12, id: \.self) { i in

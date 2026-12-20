@@ -66,9 +66,10 @@ extension AppModule {
                 whatItDoes: "Your money in one place: what you add each month, what you spend every day, bills, costs shared with friends, and Udhari (money given and borrowed). Everything is encrypted with a key you set the first time you open it. The key is never saved, so if you forget it the data cannot be recovered.",
                 howToUse: [
                     "The first time, set an encryption key. Next time, type it to open Budget.",
-                    "Tap Edit in the summary to enter the money you added in each month.",
+                    "Tap Edit in the summary to enter your fixed monthly income. Only this counts as Total added. Tap Other income for money from outside it, like a bonus or a gift. It is a reserve: if you run out of money, Budget warns you and offers to use it.",
                     "Daily expenses: tap Add Expense for a title, item and amount. Use the ⋯ menu on a card to delete it.",
                     "Billing: tap Create Bill (a title and a symbol), for example Electricity Bill or Vehicle maintenance. Open it and tap Add Item for each place or vehicle. Inside an item, tap Add Amount to save what you paid, with its date and time. On the 1st of every month each item gets a new unpaid bill in red. Add its amount to mark it paid. Use the switch inside the item to turn this ON or OFF.",
+                    "Use the ⋯ menu at the top to Export as Doc: choose what to include and an optional date range, then share or save the PDF.",
                     "Group spends: tap Create Group Spend. You are added automatically. Add people, tap a person to add what they paid, then Calculate to settle up equally or Generate PDF to share it.",
                     "Udhari: choose Have given or Borrowed and add a person with the reason, amount and date. Open the person and tap Add return to record part payments. It completes by itself when all of it is back."
                 ],

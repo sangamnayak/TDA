@@ -86,9 +86,22 @@ struct BudgetAddExpenseSheet: View {
     @State private var item = ""
     @State private var amount = ""
     @State private var date = Date()
+    @State private var showShort = false
 
     private var valid: Bool {
         !title.trimmingCharacters(in: .whitespaces).isEmpty && (BGMoney.parse(amount) ?? 0) > 0
+    }
+
+    private func attempt() {
+        if store.shortfall(for: BGMoney.parse(amount) ?? 0, on: date) > 0 { showShort = true } else { save() }
+    }
+
+    private func save() {
+        store.add(BGExpense(title: title.trimmingCharacters(in: .whitespaces),
+                            item: item.trimmingCharacters(in: .whitespaces),
+                            amount: BGMoney.parse(amount) ?? 0, date: date))
+        Haptics.adding(); Sounds.adding()
+        dismiss()
     }
 
     var body: some View {
@@ -99,18 +112,14 @@ struct BudgetAddExpenseSheet: View {
                 TextField("Amount (₹)", text: $amount).keyboardType(.decimalPad)
                 DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
             }
+            .shortfallAlert(store: store, isPresented: $showShort, amount: BGMoney.parse(amount) ?? 0,
+                            date: date, proceed: save)
             .navigationTitle("Add expense")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        store.add(BGExpense(title: title.trimmingCharacters(in: .whitespaces),
-                                            item: item.trimmingCharacters(in: .whitespaces),
-                                            amount: BGMoney.parse(amount) ?? 0, date: date))
-                        Haptics.adding(); Sounds.adding()
-                        dismiss()
-                    }
+                    Button("Add") { attempt() }
                     .fontWeight(.semibold)
                     .disabled(!valid)
                 }

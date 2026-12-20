@@ -212,6 +212,23 @@ struct BGUdhariPerson: Identifiable, Codable, Hashable {
     var pending: Double { entries.reduce(0) { $0 + $1.remaining } }
 }
 
+// MARK: - Other income
+
+/// Money that came from outside the fixed monthly income, e.g. a bonus, a gift or freelance work.
+struct BGIncome: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var title: String
+    var amount: Double
+    var date: Date = Date()
+}
+
+/// Money taken out of Other income and put into the month's spending money.
+struct BGIncomeUse: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var amount: Double
+    var date: Date = Date()
+}
+
 // MARK: - Bills
 
 /// One month's bill (or one payment) inside a Bill. Unpaid until an amount is added.
@@ -284,10 +301,12 @@ struct BGData: Codable {
     var groups: [BGGroup] = []
     var udhari: [BGUdhariPerson] = []
     var bills: [BGBill] = []
+    var income: [BGIncome] = []
+    var incomeUses: [BGIncomeUse] = []
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case monthly, expenses, groups, udhari, bills }
+    enum CodingKeys: String, CodingKey { case monthly, expenses, groups, udhari, bills, income, incomeUses }
     // Older saved files have no "bills"; every part is optional so nothing is lost.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -296,6 +315,8 @@ struct BGData: Codable {
         groups = try c.decodeIfPresent([BGGroup].self, forKey: .groups) ?? []
         udhari = try c.decodeIfPresent([BGUdhariPerson].self, forKey: .udhari) ?? []
         bills = try c.decodeIfPresent([BGBill].self, forKey: .bills) ?? []
+        income = try c.decodeIfPresent([BGIncome].self, forKey: .income) ?? []
+        incomeUses = try c.decodeIfPresent([BGIncomeUse].self, forKey: .incomeUses) ?? []
     }
 }
 

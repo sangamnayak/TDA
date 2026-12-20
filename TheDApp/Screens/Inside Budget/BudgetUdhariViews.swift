@@ -104,6 +104,7 @@ struct BudgetAddUdhariSheet: View {
     @State private var reason = ""
     @State private var amount = ""
     @State private var date = Date()
+    @State private var showShort = false
 
     init(store: BudgetStore, direction: BGDirection, fixedName: String? = nil) {
         self.store = store
@@ -113,6 +114,21 @@ struct BudgetAddUdhariSheet: View {
 
     private var finalName: String { (fixedName ?? name).trimmingCharacters(in: .whitespaces) }
     private var valid: Bool { !finalName.isEmpty && (BGMoney.parse(amount) ?? 0) > 0 }
+
+    /// Giving money takes it out of my money, so check there is enough.
+    private func attempt() {
+        if direction == .given, store.shortfall(for: BGMoney.parse(amount) ?? 0, on: date) > 0 { showShort = true }
+        else { save() }
+    }
+
+    private func save() {
+        store.addUdhari(name: finalName, direction: direction,
+                        entry: BGUdhariEntry(amount: BGMoney.parse(amount) ?? 0,
+                                             reason: reason.trimmingCharacters(in: .whitespaces),
+                                             date: date))
+        Haptics.adding(); Sounds.adding()
+        dismiss()
+    }
 
     var body: some View {
         NavigationStack {
@@ -135,19 +151,14 @@ struct BudgetAddUdhariSheet: View {
                          : "This amount is added to your money for that date's month.")
                 }
             }
+            .shortfallAlert(store: store, isPresented: $showShort, amount: BGMoney.parse(amount) ?? 0,
+                            date: date, proceed: save)
             .navigationTitle(direction == .given ? "Money given" : "Money borrowed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        store.addUdhari(name: finalName, direction: direction,
-                                        entry: BGUdhariEntry(amount: BGMoney.parse(amount) ?? 0,
-                                                             reason: reason.trimmingCharacters(in: .whitespaces),
-                                                             date: date))
-                        Haptics.adding(); Sounds.adding()
-                        dismiss()
-                    }
+                    Button("Add") { attempt() }
                     .fontWeight(.semibold)
                     .disabled(!valid)
                 }
@@ -284,11 +295,25 @@ struct BudgetAddReturnSheet: View {
 
     @State private var amount = ""
     @State private var date = Date()
+    @State private var showShort = false
 
     private var entry: BGUdhariEntry? { store.udhariPerson(personID)?.entries.first { $0.id == entryID } }
     private var remaining: Double { entry?.remaining ?? 0 }
     private var value: Double? { BGMoney.parse(amount) }
     private var valid: Bool { (value ?? 0) > 0 && (value ?? 0) <= remaining + 0.005 }
+
+    /// Paying back borrowed money takes it out of my money, so check there is enough.
+    private var isRepaying: Bool { store.udhariPerson(personID)?.direction == .borrowed }
+
+    private func attempt() {
+        if isRepaying, store.shortfall(for: value ?? 0, on: date) > 0 { showShort = true } else { save() }
+    }
+
+    private func save() {
+        let done = store.addReturn(amount: value ?? 0, date: date, entry: entryID, person: personID)
+        if done { Haptics.completed(); Sounds.completed() } else { Haptics.adding(); Sounds.adding() }
+        dismiss()
+    }
 
     var body: some View {
         NavigationStack {
@@ -308,16 +333,13 @@ struct BudgetAddReturnSheet: View {
                     Button("Fill the full pending amount") { amount = plain(remaining) }
                 }
             }
+            .shortfallAlert(store: store, isPresented: $showShort, amount: value ?? 0, date: date, proceed: save)
             .navigationTitle("Add return")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        let done = store.addReturn(amount: value ?? 0, date: date, entry: entryID, person: personID)
-                        if done { Haptics.completed(); Sounds.completed() } else { Haptics.adding(); Sounds.adding() }
-                        dismiss()
-                    }
+                    Button("Add") { attempt() }
                     .fontWeight(.semibold)
                     .disabled(!valid)
                 }

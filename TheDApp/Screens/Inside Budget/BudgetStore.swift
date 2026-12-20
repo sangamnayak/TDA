@@ -162,14 +162,48 @@ final class BudgetStore {
     }
     private func total(_ flows: [Flow]) -> Double { flows.reduce(0) { $0 + $1.amount } }
 
-    var totalAdded: Double { data.monthly.values.reduce(0, +) + total(udhariIn) }
-    var totalSpent: Double { total(expenseOut) + total(groupOut) + total(udhariOut) + total(billOut) }
-    var totalSaved: Double { totalAdded - totalSpent }
+    /// Other income used for spending (moved into the month's money).
+    private var incomeUsedIn: [Flow] { data.incomeUses.map { Flow(date: $0.date, amount: $0.amount) } }
 
-    func added(in date: Date) -> Double {
+    /// "Added" is only the fixed monthly income entered in the Money added sheet.
+    var totalAdded: Double { data.monthly.values.reduce(0, +) }
+    var totalSpent: Double { total(expenseOut) + total(groupOut) + total(udhariOut) + total(billOut) }
+
+    /// Other income is a reserve. It only counts in your spending money once it is used.
+    var totalOtherIncome: Double { data.income.reduce(0) { $0 + $1.amount } }
+    var totalIncomeUsed: Double { total(incomeUsedIn) }
+    var otherIncomeLeft: Double { max(totalOtherIncome - totalIncomeUsed, 0) }
+    func incomeUsed(in date: Date) -> Double { sum(incomeUsedIn, month: BGMonth.key(date)) }
+
+    /// Everything that came in (monthly, other income used, borrowed money, money returned) minus everything spent.
+    var totalSaved: Double { totalAdded + totalIncomeUsed + total(udhariIn) - totalSpent }
+
+    func added(in date: Date) -> Double { data.monthly[BGMonth.key(date)] ?? 0 }
+
+    /// What is left of this month's money: opening + everything that came in this month - spent.
+    func left(for date: Date) -> Double {
         let k = BGMonth.key(date)
-        return (data.monthly[k] ?? 0) + sum(udhariIn, month: k)
+        return opening(for: date) + added(in: date) + sum(incomeUsedIn, month: k) + sum(udhariIn, month: k) - spent(in: date)
     }
+
+    /// How much more money than is left in that month this spend needs. 0 means there is enough.
+    func shortfall(for amount: Double, on date: Date) -> Double {
+        guard amount > 0 else { return 0 }
+        let short = amount - max(left(for: date), 0)
+        return short > 0.005 ? (short * 100).rounded() / 100 : 0
+    }
+
+    /// Moves money from Other income into the month of `date`. Returns the amount moved.
+    @discardableResult
+    func useOtherIncome(_ amount: Double, on date: Date) -> Double {
+        let take = min(amount, otherIncomeLeft)
+        guard take > 0 else { return 0 }
+        data.incomeUses.append(BGIncomeUse(amount: take, date: date))
+        save()
+        return take
+    }
+    func delete(_ u: BGIncomeUse) { data.incomeUses.removeAll { $0.id == u.id }; save() }
+    func incomeUseList() -> [BGIncomeUse] { data.incomeUses.sorted { $0.date > $1.date } }
 
     func spent(in date: Date) -> Double {
         let k = BGMonth.key(date)
@@ -182,7 +216,7 @@ final class BudgetStore {
     /// What was left over from all the earlier months, brought into this month.
     func opening(for date: Date) -> Double {
         let k = BGMonth.key(date)
-        let addedBefore = data.monthly.filter { $0.key < k }.values.reduce(0, +) + sum(udhariIn, before: k)
+        let addedBefore = data.monthly.filter { $0.key < k }.values.reduce(0, +) + sum(incomeUsedIn, before: k) + sum(udhariIn, before: k)
         let spentBefore = sum(expenseOut, before: k) + sum(groupOut, before: k) + sum(udhariOut, before: k) + sum(billOut, before: k)
         return addedBefore - spentBefore
     }
@@ -256,6 +290,12 @@ final class BudgetStore {
             if let i = g.people.firstIndex(where: { $0.id == person }) { g.people[i].spends.removeAll { $0.id == s } }
         }
     }
+
+    // MARK: Other income
+
+    func incomeList() -> [BGIncome] { data.income.sorted { $0.date > $1.date } }
+    func add(_ i: BGIncome) { data.income.append(i); save() }
+    func delete(_ i: BGIncome) { data.income.removeAll { $0.id == i.id }; save() }
 
     // MARK: Billing
 

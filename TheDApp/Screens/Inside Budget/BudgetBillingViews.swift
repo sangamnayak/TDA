@@ -410,12 +410,27 @@ struct BudgetBillRecordSheet: View {
 
     @State private var amount = ""
     @State private var date = Date()
+    @State private var showShort = false
 
     private var record: BGBillRecord? {
         guard let recordID else { return nil }
         return store.item(itemID, in: billID)?.records.first { $0.id == recordID }
     }
     private var valid: Bool { (BGMoney.parse(amount) ?? 0) > 0 }
+
+    /// Only the extra money counts: when editing, the amount already saved is not counted again.
+    private var extraAmount: Double { max((BGMoney.parse(amount) ?? 0) - (record?.amount ?? 0), 0) }
+
+    private func attempt() {
+        if store.shortfall(for: extraAmount, on: date) > 0 { showShort = true } else { save() }
+    }
+
+    private func save() {
+        store.savePayment(bill: billID, item: itemID, record: recordID,
+                          amount: BGMoney.parse(amount) ?? 0, at: date)
+        Haptics.adding(); Sounds.adding()
+        dismiss()
+    }
 
     var body: some View {
         NavigationStack {
@@ -430,17 +445,13 @@ struct BudgetBillRecordSheet: View {
                     Text("The amount is counted as spent in the month of this date.")
                 }
             }
+            .shortfallAlert(store: store, isPresented: $showShort, amount: extraAmount, date: date, proceed: save)
             .navigationTitle(record?.isPaid == true ? "Edit amount" : "Add amount")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        store.savePayment(bill: billID, item: itemID, record: recordID,
-                                          amount: BGMoney.parse(amount) ?? 0, at: date)
-                        Haptics.adding(); Sounds.adding()
-                        dismiss()
-                    }
+                    Button("Save") { attempt() }
                     .fontWeight(.semibold)
                     .disabled(!valid)
                 }
