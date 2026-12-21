@@ -62,6 +62,7 @@
 		4ECCC54330CC3D9300BCBADF /* Exceptions for "TheDApp" folder in "TheDAppWidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				"Screens/Inside BookReader/BookReaderWidget.swift",
 				"Screens/Inside Project/Reminders/WidgetShare.swift",
 				"Screens/Inside Reminder/RMModels.swift",
 				"Screens/Inside Reminder/RMShared.swift",

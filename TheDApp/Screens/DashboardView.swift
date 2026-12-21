@@ -9,7 +9,7 @@
 import SwiftUI
 
 enum AppModule: String, CaseIterable, Identifiable {
-    case project, todoList, reminders, budget, health, routine, bookWriting
+    case project, todoList, reminders, budget, bookReader, health, routine, bookWriting
 
     var id: String { rawValue }
 
@@ -19,6 +19,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         case .todoList:    return "To Do List"
         case .reminders:   return "Reminder"
         case .budget:      return "Budget"
+        case .bookReader:  return "Book Reader"
         case .health:      return "Health"
         case .routine:     return "Things to Set Routine"
         case .bookWriting: return "Cipher Write"
@@ -31,6 +32,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         case .todoList:    return "Lists, due dates, priorities, subtasks and repeats, plus a home-screen widget."
         case .reminders:   return "Everyday reminders with times, repeats and Snooze, even when the app is closed."
         case .budget:      return "Track money added and spent, split group costs, and remember who owes whom. Encrypted with your own key."
+        case .bookReader:  return "Import PDF, TXT, EPUB and DOC books into libraries and read them with a smooth scroll."
         case .health:      return "Look after your health and track how you feel."
         case .routine:     return "Build the habits and daily routines you want to keep."
         case .bookWriting: return "Write your book chapter by chapter with Cipher Write, right inside the app."
@@ -43,6 +45,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         case .todoList:    return "checklist"
         case .reminders:   return "bell.fill"
         case .budget:      return "indianrupeesign.circle.fill"
+        case .bookReader:  return "books.vertical.fill"
         case .health:      return "heart.fill"
         case .routine:     return "repeat"
         case .bookWriting: return "book.closed.fill"
@@ -55,13 +58,14 @@ enum AppModule: String, CaseIterable, Identifiable {
         case .todoList:    return .green
         case .reminders:   return .red
         case .budget:      return .mint
+        case .bookReader:  return .indigo
         case .health:      return .pink
         case .routine:     return .orange
         case .bookWriting: return .purple
         }
     }
 
-    var isAvailable: Bool { self == .project || self == .todoList || self == .reminders || self == .budget || self == .bookWriting }
+    var isAvailable: Bool { self == .project || self == .todoList || self == .reminders || self == .budget || self == .bookReader || self == .bookWriting }
 }
 
 struct DashboardView: View {
@@ -76,6 +80,7 @@ struct DashboardView: View {
     @State private var showReminders = false
     @State private var showBudget = false
     @State private var showBookWriting = false
+    @State private var showBookReader = false
     @State private var comingSoonModule: AppModule?
 
     var body: some View {
@@ -110,6 +115,9 @@ struct DashboardView: View {
         .fullScreenCover(isPresented: $showReminders) { ReminderModuleView() }
         .fullScreenCover(isPresented: $showBudget) { BudgetModuleView() }
         .fullScreenCover(isPresented: $showBookWriting) { BookWritingView() }
+        .fullScreenCover(isPresented: $showBookReader) { BookReaderModuleView() }
+        .onAppear { if BRRouter.shared.pendingOpenModule { showBookReader = true } }
+        .onChange(of: BRRouter.shared.pendingOpenModule) { _, wanted in if wanted { showBookReader = true } }
         .alert("Coming soon", isPresented: comingSoonBinding, presenting: comingSoonModule) { _ in
             Button("OK", role: .cancel) {}
         } message: { module in
@@ -172,6 +180,7 @@ struct DashboardView: View {
         case .todoList: showToDoList = true
         case .reminders: showReminders = true
         case .budget: showBudget = true
+        case .bookReader: showBookReader = true
         case .bookWriting: showBookWriting = true
         default:        comingSoonModule = module
         }

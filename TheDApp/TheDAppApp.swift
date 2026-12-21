@@ -23,6 +23,7 @@ struct TheDAppApp: App {
     var body: some Scene {
         WindowGroup {
             SplashScreenView()
+                .onOpenURL { BRRouter.shared.handle($0) }
         }
     }
 }

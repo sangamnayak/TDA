@@ -55,6 +55,7 @@ enum UserStore {
         RMFile.erase()                              // the Reminder module's reminders
         RMNotifier.sync([])                         // and their notifications
         BGFile.erase()                              // the Budget module's encrypted data
+        BRPaths.erase()                             // the Book Reader's books and libraries
         guard let bundleID = Bundle.main.bundleIdentifier else { return }
         let seen = hasSeenIntro
         defaults.removePersistentDomain(forName: bundleID)

@@ -78,6 +78,22 @@ extension AppModule {
                     "Split trip and party costs fairly with the fewest payments.",
                     "Never forget who owes you, or whom you owe."
                 ])
+        case .bookReader:
+            return ModuleGuide(
+                whatItDoes: "A private library on your phone. Import PDF, TXT, EPUB and DOC/DOCX books from the Files app, keep them in libraries with their own symbol and genre colour, and read them with one smooth scroll, never page by page. The books stay on this phone and are not encrypted. A home-screen widget opens the book you were reading.",
+                howToUse: [
+                    "Tap Create Library: give it a name, a symbol and a genre. Each genre has its own colour.",
+                    "Tap Import Books and pick files from the Files app. Choose which library they go into, or create a new one.",
+                    "Open a library to see its books with type, size and reading progress.",
+                    "Tap the star on a book to keep it at the top of the list.",
+                    "Tap a book to read. Scroll down to read on, and use the A buttons to change the text size. Your place is saved automatically.",
+                    "Add the Book Reader widget to your Home Screen. Tapping it opens the last book you read."
+                ],
+                whyUseful: [
+                    "Your books are always with you, even without internet.",
+                    "Continue exactly where you stopped.",
+                    "Keep different kinds of books in separate, colour-coded libraries."
+                ])
         case .health:
             return ModuleGuide(
                 whatItDoes: "Planned: a place to look after your health and track how you feel over time.",

@@ -634,5 +634,6 @@ struct TheDAppWidgets: WidgetBundle {
         PagerWidget()
         RemindersWidget()
         TodoWidget()
+        BookReaderWidget()
     }
 }
