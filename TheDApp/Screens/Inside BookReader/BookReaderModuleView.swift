@@ -288,7 +288,8 @@ struct BRLibraryScreen: View {
     @Binding var autoOpen: UUID?
 
     @Environment(\.dismiss) private var dismiss
-    @State private var openBook: BRID?
+    @State private var openBook: BRReadRoute?
+    @State private var bookmarksOf: BRBook?
     @State private var showPicker = false
     @State private var message: String?
     @State private var renaming: BRBook?
@@ -311,7 +312,7 @@ struct BRLibraryScreen: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(books) { book in
-                            Button { openBook = BRID(id: book.id) } label: { bookCard(book, genreColor) }
+                            Button { openBook = BRReadRoute(id: book.id) } label: { bookCard(book, genreColor) }
                                 .buttonStyle(.plain)
                         }
                     }
@@ -326,11 +327,21 @@ struct BRLibraryScreen: View {
         .background(genreColor.opacity(0.10).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $openBook) { route in
-            BRReaderScreen(store: store, bookID: route.id)
+            BRReaderScreen(store: store, bookID: route.id, jump: route.jump)
         }
         .onAppear {
-            if let id = autoOpen { autoOpen = nil; openBook = BRID(id: id) }
+            if let id = autoOpen { autoOpen = nil; openBook = BRReadRoute(id: id) }
             if library == nil { dismiss() }
+        }
+        .sheet(item: $bookmarksOf) { book in
+            BRBookmarksSheet(store: store, book: book) { mark in
+                bookmarksOf = nil
+                // Let the sheet close first, then open the book at the bookmark.
+                Task {
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    openBook = BRReadRoute(id: book.id, jump: mark.id)
+                }
+            }
         }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: BRKind.pickerTypes,
                       allowsMultipleSelection: true) { result in
@@ -397,6 +408,11 @@ struct BRLibraryScreen: View {
                     Button(book.starred ? "Unstar" : "Star", systemImage: book.starred ? "star.slash" : "star") {
                         store.toggleStar(book.id)
                     }
+                    if book.kind != .doc {
+                        Button("Bookmarks (\(store.bookmarks(for: book.id).count))", systemImage: "bookmark") {
+                            bookmarksOf = book
+                        }
+                    }
                     Button("Rename", systemImage: "pencil") { newTitle = book.title; renaming = book }
                     Button("Delete", systemImage: "trash", role: .destructive) { bookToDelete = book }
                 } label: {
@@ -413,5 +429,59 @@ struct BRLibraryScreen: View {
         .padding(16)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
         .contentShape(RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+
+// MARK: - Bookmarks of a book
+
+struct BRBookmarksSheet: View {
+    let store: BRStore
+    let book: BRBook
+    let onOpen: (BRBookmark) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let marks = store.bookmarks(for: book.id)
+
+        NavigationStack {
+            Group {
+                if marks.isEmpty {
+                    BGEmptyState(icon: "bookmark", title: "No bookmarks yet",
+                                 message: book.kind == .pdf
+                                 ? "While reading, select text and tap the bookmark button, and pick a colour."
+                                 : "While reading, select some text and choose Bookmark from the menu, then pick a colour.")
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            BGSectionTitle(text: "Tap a bookmark to go there. Your reading progress stays where it is.")
+                            ForEach(marks) { mark in
+                                Button { Haptics.selection(); onOpen(mark) } label: {
+                                    BGCard(icon: "bookmark.fill", color: mark.color.color,
+                                           title: mark.snippet.isEmpty ? "Bookmark" : mark.snippet,
+                                           subtitle: detail(mark), actions: [
+                                            BGAction(title: "Delete", icon: "trash", role: .destructive) {
+                                                store.deleteBookmark(mark.id)
+                                            }
+                                           ], showsChevron: false, tint: mark.color.color)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding()
+                    }
+                }
+            }
+            .navigationTitle(book.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func detail(_ mark: BRBookmark) -> String {
+        let place = book.kind == .pdf ? "Page \(mark.position + 1)" : "At \(BRFormat.percent(mark.progress))"
+        return "\(place) · \(mark.createdAt.formatted(date: .abbreviated, time: .shortened))"
     }
 }

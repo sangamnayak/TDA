@@ -9,6 +9,9 @@ import SwiftUI
 
 @main
 struct TheDAppApp: App {
+    @AppStorage(AppSettings.appearanceKey) private var appearance = "system"
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         // So the Done / Snooze buttons on reminder notifications work even when the app was closed.
         RMNotifier.setUp()
@@ -24,6 +27,9 @@ struct TheDAppApp: App {
         WindowGroup {
             SplashScreenView()
                 .onOpenURL { BRRouter.shared.handle($0) }
+                .onAppear { AppSettings.applyAppearance(appearance) }
+                .onChange(of: appearance) { _, new in AppSettings.applyAppearance(new) }
+                .onChange(of: scenePhase) { _, _ in AppSettings.applyAppearance(appearance) }
         }
     }
 }

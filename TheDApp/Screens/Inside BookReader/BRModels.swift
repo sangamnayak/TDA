@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 // MARK: - Genre (each one has its own colour)
@@ -118,12 +119,78 @@ struct BRBook: Identifiable, Codable, Hashable {
     var lastReadAt: Date?
 }
 
+/// The colour of a bookmark / highlight.
+enum BRMarkColor: String, Codable, CaseIterable, Identifiable {
+    case yellow, green, blue, pink, orange
+
+    var id: String { rawValue }
+
+    var title: String { rawValue.capitalized }
+
+    /// Menus cannot be tinted, so the colour is shown as an emoji.
+    var emoji: String {
+        switch self {
+        case .yellow: return "\u{1F7E1}"
+        case .green:  return "\u{1F7E2}"
+        case .blue:   return "\u{1F535}"
+        case .pink:   return "\u{1FA77}"
+        case .orange: return "\u{1F7E0}"
+        }
+    }
+
+    var ui: UIColor {
+        switch self {
+        case .yellow: return .systemYellow
+        case .green:  return .systemGreen
+        case .blue:   return .systemBlue
+        case .pink:   return .systemPink
+        case .orange: return .systemOrange
+        }
+    }
+
+    var color: Color { Color(ui) }
+}
+
+/// A marked place in a book. Text books: block number + the marked characters.
+/// PDF: page number + the rectangles of the marked lines (empty = the whole page).
+struct BRBookmark: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var bookID: UUID
+    var color: BRMarkColor
+    var snippet: String
+    var position: Int
+    var location = 0
+    var length = 0
+    var rects: [[Double]] = []     // PDF only: x, y, width, height
+    var progress = 0.0             // 0...1, where in the book this is
+    var createdAt = Date()
+}
+
 struct BRPayload: Codable {
     var libraries: [BRLibrary] = []
     var books: [BRBook] = []
+    var bookmarks: [BRBookmark] = []
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey { case libraries, books, bookmarks }
+
+    // Older saved files have no bookmarks: they must still load.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        libraries = try c.decodeIfPresent([BRLibrary].self, forKey: .libraries) ?? []
+        books = try c.decodeIfPresent([BRBook].self, forKey: .books) ?? []
+        bookmarks = try c.decodeIfPresent([BRBookmark].self, forKey: .bookmarks) ?? []
+    }
 }
 
 struct BRID: Identifiable, Hashable { let id: UUID }
+
+/// Opening a book. `jump` is a bookmark to open it at (the reading progress then stays as it was).
+struct BRReadRoute: Identifiable, Hashable {
+    let id: UUID
+    var jump: UUID?
+}
 
 enum BRFormat {
     static func size(_ bytes: Int64) -> String {

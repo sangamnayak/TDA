@@ -15,6 +15,22 @@ enum AppSettings {
     static let soundsKey = "appSoundsEnabled"
     static let hideEmptyTabsKey = "appHideEmptyTabs"
     static let hiddenModulesKey = "appHiddenModules"      // comma-separated AppModule ids
+    static let appearanceKey = "appAppearance"            // "system", "light" or "dark"
+
+    /// Light or dark for the whole app, sheets and full-screen pages included. "system" follows the phone.
+    /// It is set on the app's windows, which is what every screen is drawn in.
+    static func applyAppearance(_ raw: String) {
+        let style: UIUserInterfaceStyle
+        switch raw {
+        case "light": style = .light
+        case "dark":  style = .dark
+        default:      style = .unspecified
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows { window.overrideUserInterfaceStyle = style }
+        }
+    }
 
     static func hiddenModules(from raw: String) -> Set<String> {
         Set(raw.split(separator: ",").map(String.init))
@@ -31,6 +47,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.soundsKey) private var sounds = true
     @AppStorage(AppSettings.hideEmptyTabsKey) private var hideEmptyTabs = true
     @AppStorage(AppSettings.hiddenModulesKey) private var hiddenModules = ""
+    @AppStorage(AppSettings.appearanceKey) private var appearance = "system"
 
     // Backup before uninstalling
     @AppStorage(FullBackup.lastBackupKey) private var lastBackupAt = 0.0
@@ -50,6 +67,20 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Theme", selection: $appearance) {
+                        Text("Phone").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: appearance) { _, new in AppSettings.applyAppearance(new) }
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("Light or dark for the whole app. Phone follows your phone's setting.")
+                }
+
                 Section {
                     Toggle(isOn: $haptics) {
                         Label("Vibration", systemImage: "iphone.radiowaves.left.and.right")

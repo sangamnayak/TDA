@@ -132,6 +132,8 @@ final class BRStore {
 
     func deleteLibrary(_ id: UUID) {
         for b in payload.books where b.libraryID == id { try? FileManager.default.removeItem(at: fileURL(b)) }
+        let gone = Set(payload.books.filter { $0.libraryID == id }.map(\.id))
+        payload.bookmarks.removeAll { gone.contains($0.bookID) }
         payload.books.removeAll { $0.libraryID == id }
         payload.libraries.removeAll { $0.id == id }
         save()
@@ -197,6 +199,7 @@ final class BRStore {
     func deleteBook(_ id: UUID) {
         if let b = book(id) { try? FileManager.default.removeItem(at: fileURL(b)) }
         payload.books.removeAll { $0.id == id }
+        payload.bookmarks.removeAll { $0.bookID == id }
         save()
         publishWidget()
     }
@@ -217,6 +220,63 @@ final class BRStore {
         payload.books[i].lastReadAt = Date()
         dirty = true
         if Date().timeIntervalSince(lastSave) > 3 { save() }
+    }
+
+    // MARK: Bookmarks
+
+    /// In book order.
+    func bookmarks(for bookID: UUID) -> [BRBookmark] {
+        payload.bookmarks.filter { $0.bookID == bookID }
+            .sorted { ($0.position, $0.location) < ($1.position, $1.location) }
+    }
+
+    func bookmark(_ id: UUID) -> BRBookmark? { payload.bookmarks.first { $0.id == id } }
+
+    /// Adds a bookmark. If the same place was already marked (even in another colour), the old mark is
+    /// replaced. The replaced bookmarks are returned.
+    @discardableResult
+    func addBookmark(_ mark: BRBookmark) -> [BRBookmark] {
+        let replaced = payload.bookmarks.filter { $0.bookID == mark.bookID && BRStore.replaces(mark, $0) }
+        let ids = Set(replaced.map(\.id))
+        payload.bookmarks.removeAll { ids.contains($0.id) }
+        payload.bookmarks.append(mark)
+        save()
+        return replaced
+    }
+
+    /// True when `new` marks (nearly) all of what `old` marks.
+    private static func replaces(_ new: BRBookmark, _ old: BRBookmark) -> Bool {
+        guard new.position == old.position else { return false }
+
+        if new.rects.isEmpty || old.rects.isEmpty {
+            guard new.rects.isEmpty && old.rects.isEmpty else { return false }
+            // The whole page, marked again.
+            if new.length == 0 && old.length == 0 { return true }
+            // Text: how much of the old characters does the new range cover?
+            guard old.length > 0 else { return false }
+            let low = max(new.location, old.location)
+            let high = min(new.location + new.length, old.location + old.length)
+            return Double(max(high - low, 0)) >= 0.8 * Double(old.length)
+        }
+
+        // PDF lines: how much of the old area does the new one cover?
+        func rect(_ r: [Double]) -> CGRect? { r.count == 4 ? CGRect(x: r[0], y: r[1], width: r[2], height: r[3]) : nil }
+        let olds = old.rects.compactMap(rect), news = new.rects.compactMap(rect)
+        let total = olds.reduce(0.0) { $0 + Double($1.width * $1.height) }
+        guard total > 0 else { return false }
+        var shared = 0.0
+        for o in olds {
+            for n in news {
+                let i = o.intersection(n)
+                if !i.isNull { shared += Double(i.width * i.height) }
+            }
+        }
+        return shared >= 0.8 * total
+    }
+
+    func deleteBookmark(_ id: UUID) {
+        payload.bookmarks.removeAll { $0.id == id }
+        save()
     }
 
     // MARK: Widget
