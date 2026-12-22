@@ -164,6 +164,7 @@ struct BRBookmark: Identifiable, Codable, Hashable {
     var rects: [[Double]] = []     // PDF only: x, y, width, height
     var progress = 0.0             // 0...1, where in the book this is
     var createdAt = Date()
+    var web: Bool?                 // EPUB shown as web pages: position is the chapter, location counts characters in it
 }
 
 struct BRPayload: Codable {

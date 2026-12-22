@@ -25,6 +25,16 @@ struct BRReaderScreen: View {
     @AppStorage("brFontSize") private var fontSize = 18.0
     @AppStorage("brTheme") private var theme = "system"     // system, light, dark
     @State private var immersive = false
+    @State private var showOptions = false
+    @State private var showChapters = false
+    @State private var showSearch = false
+    @State private var nav = BRReaderHandle()
+    @State private var quietUntil = Date.distantPast
+
+    // Chapters (table of contents) of text books
+    @State private var chapters: [BRChapter] = []
+    @State private var currentBlock = 0
+    @State private var scrollRequest: Int?
 
     /// True when the book was opened from a bookmark: the saved reading progress must not move.
     @State private var browsing: Bool
@@ -51,15 +61,20 @@ struct BRReaderScreen: View {
         }
     }
 
-    private var themeIcon: String {
-        switch theme {
-        case "light": return "sun.max.fill"
-        case "dark":  return "moon.fill"
-        default:      return "circle.lefthalf.filled"
-        }
+    private var isTextBook: Bool { book?.kind == .txt || book?.kind == .epub || book?.kind == .docx }
+
+    /// The chapter being read now.
+    private var currentChapterTitle: String? {
+        chapters.last(where: { $0.blockIndex <= currentBlock })?.title
     }
 
     var body: some View {
+        GeometryReader { geo in
+            content(insets: immersive ? geo.safeAreaInsets : EdgeInsets())
+        }
+    }
+
+    private func content(insets: EdgeInsets) -> some View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
                 if !immersive {
@@ -74,7 +89,7 @@ struct BRReaderScreen: View {
                                 .foregroundStyle(.secondary)
                         }
                         if browsing {
-                            Text("Viewing a bookmark. Your reading progress is not changing.")
+                            Text("You are away from your reading place. Your reading progress is not changing.")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,10 +103,14 @@ struct BRReaderScreen: View {
                     switch book.kind {
                     case .pdf:
                         BRDarkAware {
-                            BRPDFReader(store: store, book: book, jump: jumpMark, handle: pdfHandle, report: report)
+                            BRPDFReader(store: store, book: book, jump: jumpMark, handle: pdfHandle, nav: nav, report: report)
                         }
-                    case .txt, .epub, .docx:
-                        BRTextReader(store: store, book: book, fontSize: fontSize, jump: jumpMark, report: report)
+                    case .epub:
+                        BRWebEPUBReader(store: store, book: book, fontSize: fontSize, jump: jumpMark, report: report, nav: nav,
+                                        chapters: $chapters, current: $currentBlock, request: $scrollRequest)
+                    case .txt, .docx:
+                        BRTextReader(store: store, book: book, fontSize: fontSize, jump: jumpMark, report: report, nav: nav,
+                                     chapters: $chapters, current: $currentBlock, request: $scrollRequest)
                     case .doc:
                         BRDarkAware { BRWebReader(store: store, book: book, report: report) }
                     }
@@ -101,6 +120,9 @@ struct BRReaderScreen: View {
                     Spacer()
                 }
             }
+            // In full screen the reading area covers the whole screen, notch and home bar included.
+            .ignoresSafeArea(.container, edges: immersive ? .all : [])
+            .environment(\.brSafeInsets, insets)
 
             if immersive {
                 // Full screen: no progress, no buttons except these. Scrolling and marking text still work.
@@ -133,6 +155,29 @@ struct BRReaderScreen: View {
         } message: {
             Text("You opened a bookmark and moved away from it. Your saved reading progress is still where you left it. Move it to this place?")
         }
+        .sheet(isPresented: $showChapters) {
+            if let book {
+                BRContentsSheet(store: store, book: book, chapters: chapters, currentBlock: currentBlock,
+                                onChapter: { chapter in
+                                    showChapters = false
+                                    scrollRequest = chapter.blockIndex
+                                },
+                                onMark: { mark in
+                                    showChapters = false
+                                    openMark(mark)
+                                },
+                                onDelete: { mark in
+                                    store.deleteBookmark(mark.id)
+                                    nav.removeMark?(mark)
+                                })
+            }
+        }
+        .sheet(isPresented: $showSearch) {
+            BRSearchSheet(nav: nav) { hit in
+                showSearch = false
+                openHit(hit)
+            }
+        }
         .onChange(of: immersive) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onAppear { store.markOpened(bookID) }
         .onDisappear {
@@ -149,12 +194,35 @@ struct BRReaderScreen: View {
     private func report(_ progress: Double, _ position: Int) {
         if browsing {
             moved = (progress, position)
-            if !asked {
+            if !asked && Date() >= quietUntil {
                 asked = true
                 askChange = true
             }
         } else {
             store.setProgress(bookID, progress: progress, position: position)
+        }
+    }
+
+    // MARK: Going to a bookmark or a search result
+
+    /// Goes there without touching the saved reading progress. Scrolling away afterwards asks about it.
+    private func openMark(_ mark: BRBookmark) {
+        browsing = true
+        asked = false
+        Task {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            quietUntil = Date().addingTimeInterval(1.5)
+            nav.openMark?(mark)
+        }
+    }
+
+    private func openHit(_ hit: BRSearchHit) {
+        browsing = true
+        asked = false
+        Task {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            quietUntil = Date().addingTimeInterval(1.5)
+            nav.open?(hit)
         }
     }
 
@@ -183,7 +251,7 @@ struct BRReaderScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button {
                 dismiss()
             } label: {
@@ -191,34 +259,50 @@ struct BRReaderScreen: View {
             }
             .accessibilityLabel("Back")
 
-            Text(book?.title ?? "Book")
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(book?.title ?? "Book")
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(1)
+                if isTextBook, let chapter = currentChapterTitle {
+                    Text(chapter)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
 
             Spacer()
-
-            Menu {
-                Picker("Appearance", selection: $theme) {
-                    Label("Match app", systemImage: "circle.lefthalf.filled").tag("system")
-                    Label("Light", systemImage: "sun.max").tag("light")
-                    Label("Dark", systemImage: "moon").tag("dark")
-                }
-            } label: {
-                Image(systemName: themeIcon)
-            }
-            .accessibilityLabel("Light or dark")
 
             if book?.kind == .pdf {
                 Menu { pdfMarkMenu } label: { Image(systemName: "bookmark.fill") }
                     .accessibilityLabel("Bookmark")
             }
 
-            if book?.kind == .txt || book?.kind == .epub || book?.kind == .docx {
-                Button { fontSize = max(12, fontSize - 2) } label: { Image(systemName: "textformat.size.smaller") }
-                    .accessibilityLabel("Smaller text")
-                Button { fontSize = min(34, fontSize + 2) } label: { Image(systemName: "textformat.size.larger") }
-                    .accessibilityLabel("Larger text")
+            if book?.kind != .doc {
+                Button {
+                    Haptics.selection()
+                    showChapters = true
+                } label: {
+                    Image(systemName: "list.bullet")
+                }
+                .accessibilityLabel("Chapters and bookmarks")
+
+                Button {
+                    Haptics.selection()
+                    showSearch = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Search")
             }
+
+            Button {
+                showOptions = true
+            } label: {
+                Image(systemName: "textformat.size")
+            }
+            .accessibilityLabel("Text and appearance")
+            .popover(isPresented: $showOptions) { optionsPanel }
 
             Button {
                 Haptics.selection()
@@ -231,6 +315,31 @@ struct BRReaderScreen: View {
         .font(.title3)
         .padding()
         .background(.bar)
+    }
+
+    /// Light / dark and text size.
+    private var optionsPanel: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Appearance").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            Picker("Appearance", selection: $theme) {
+                Text("Phone").tag("system")
+                Text("Light").tag("light")
+                Text("Dark").tag("dark")
+            }
+            .pickerStyle(.segmented)
+
+            if isTextBook {
+                Text("Text size").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    Image(systemName: "textformat.size.smaller")
+                    Slider(value: $fontSize, in: 12...34, step: 1)
+                    Image(systemName: "textformat.size.larger")
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 300)
+        .presentationCompactAdaptation(.popover)
     }
 
     // MARK: PDF bookmarks
@@ -276,11 +385,15 @@ private struct BRDarkAware<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        if scheme == .dark {
-            content().colorInvert()
-        } else {
-            content()
+        // The colour behind the pages is drawn outside the inverted view, so it stays dark in dark mode.
+        Group {
+            if scheme == .dark {
+                content().colorInvert()
+            } else {
+                content()
+            }
         }
+        .background(scheme == .dark ? Color(.systemBackground) : Color(.secondarySystemBackground))
     }
 }
 
@@ -319,7 +432,12 @@ private struct BRTextReader: View {
     let fontSize: Double
     let jump: BRBookmark?
     let report: (Double, Int) -> Void
+    let nav: BRReaderHandle
+    @Binding var chapters: [BRChapter]
+    @Binding var current: Int
+    @Binding var request: Int?
 
+    @Environment(\.brSafeInsets) private var safeInsets
     @State private var blocks: [BRBlock] = []
     @State private var loading = true
     @State private var top: Int?
@@ -348,7 +466,7 @@ private struct BRTextReader: View {
                 .padding()
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: fontSize * 0.8) {
+                    LazyVStack(alignment: .leading, spacing: fontSize * 0.6) {
                         ForEach(blocks) { block in
                             BRBlockView(block: block, fontSize: fontSize, marks: marks[block.id] ?? [],
                                         onMark: { range, color, text in addMark(block, range, color, text) },
@@ -357,11 +475,19 @@ private struct BRTextReader: View {
                         }
                     }
                     .scrollTargetLayout()
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 24)
+                    .padding(.leading, 22 + safeInsets.leading)
+                    .padding(.trailing, 22 + safeInsets.trailing)
+                    .padding(.top, 24 + safeInsets.top)
+                    .padding(.bottom, 24 + safeInsets.bottom)
                 }
                 .scrollPosition(id: $top, anchor: .top)
+                .onChange(of: request) { _, wanted in
+                    guard let wanted else { return }
+                    top = min(max(wanted, 0), blocks.count - 1)
+                    request = nil
+                }
                 .onChange(of: top) { _, newValue in
+                    if let newValue { current = newValue }
                     guard restored, let newValue else { return }
                     let last = max(blocks.count - 1, 1)
                     report(Double(newValue) / Double(last), newValue)
@@ -373,12 +499,24 @@ private struct BRTextReader: View {
             let kind = book.kind
             let start = jump?.position ?? book.position
             let loaded = await Task.detached(priority: .userInitiated) {
-                BRTextLoader.blocks(url: url, kind: kind)
+                BRTextLoader.load(url: url, kind: kind)
             }.value
-            blocks = loaded
+            blocks = loaded.blocks
+            chapters = loaded.chapters
             loading = false
-            if !loaded.isEmpty {
-                top = min(start, loaded.count - 1)
+            let all = loaded.blocks, chapterList = loaded.chapters
+            nav.search = { query in
+                await Task.detached(priority: .userInitiated) {
+                    BRBlockSearch.run(query: query, blocks: all, chapters: chapterList)
+                }.value
+            }
+            nav.open = { hit in
+                if case .block(let index) = hit.place { top = min(index, max(all.count - 1, 0)) }
+            }
+            nav.openMark = { mark in top = min(mark.position, max(all.count - 1, 0)) }
+            if !loaded.blocks.isEmpty {
+                top = min(start, loaded.blocks.count - 1)
+                current = top ?? 0
                 // Let the first layout happen before moving is reported as reading.
                 try? await Task.sleep(nanoseconds: 600_000_000)
                 restored = true
@@ -407,7 +545,6 @@ private struct BRBlockView: View {
     var body: some View {
         content
             .padding(.leading, block.indented ? 20 : 0)
-            .padding(.top, block.chapterStart && block.id > 0 ? fontSize * 2 : 0)
     }
 
     @ViewBuilder
@@ -422,6 +559,25 @@ private struct BRBlockView: View {
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
             }
+        case .chapter(let title):
+            // The break between two chapters: a divider with an ornament, and the title when needed.
+            VStack(spacing: fontSize * 0.9) {
+                HStack(spacing: 12) {
+                    Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
+                    Image(systemName: "diamond.fill")
+                        .font(.system(size: fontSize * 0.5))
+                        .foregroundStyle(.secondary)
+                    Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
+                }
+                if let title {
+                    Text(title)
+                        .font(.system(size: fontSize * 1.5, weight: .bold, design: .serif))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.top, fontSize * 3)
+            .padding(.bottom, fontSize * 0.8)
         case .heading(let level):
             let scale = [1.7, 1.45, 1.25, 1.12, 1.0, 1.0][min(max(level, 1), 6) - 1]
             BRTextView(runs: block.runs, size: fontSize * scale, heading: true, align: block.align,
@@ -497,6 +653,9 @@ private struct BRTextView: UIViewRepresentable {
         case .leading:  paragraph.alignment = .natural
         case .center:   paragraph.alignment = .center
         case .trailing: paragraph.alignment = .right
+        case .justified:
+            paragraph.alignment = .justified
+            paragraph.hyphenationFactor = 0.9
         }
         paragraph.lineSpacing = heading ? 2 : size * 0.35
 
@@ -628,6 +787,7 @@ private struct BRPDFReader: UIViewRepresentable {
     let book: BRBook
     let jump: BRBookmark?
     let handle: BRPDFHandle
+    let nav: BRReaderHandle
     let report: (Double, Int) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(report: report, store: store, bookID: book.id) }
@@ -638,7 +798,7 @@ private struct BRPDFReader: UIViewRepresentable {
         view.displayDirection = .vertical
         view.autoScales = true
         view.displaysPageBreaks = true
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = .clear      // the screen draws the colour behind the pages (see BRDarkAware)
         let doc = PDFDocument(url: store.fileURL(book))
         view.document = doc
         handle.view = view
@@ -661,6 +821,38 @@ private struct BRPDFReader: UIViewRepresentable {
             }
         }
         context.coordinator.attach(to: view)
+
+        // Search, bookmarks list and full screen: the pages reach under the notch and the home bar.
+        if let scroll = view.subviews.compactMap({ $0 as? UIScrollView }).first {
+            scroll.contentInsetAdjustmentBehavior = .always
+        }
+        let fileURL = store.fileURL(book)
+        nav.search = { query in
+            await Task.detached(priority: .userInitiated) { BRPDFSearch.run(url: fileURL, query: query) }.value
+        }
+        nav.open = { [weak view] hit in
+            guard let view, let doc = view.document, case .pdf(let index, let r) = hit.place,
+                  r.count == 4, let page = doc.page(at: index) else { return }
+            let rect = CGRect(x: r[0], y: r[1], width: r[2], height: r[3])
+            view.go(to: rect.insetBy(dx: 0, dy: -80), on: page)
+            if let selection = page.selection(for: rect) {
+                selection.color = .systemYellow
+                view.highlightedSelections = [selection]
+            }
+        }
+        nav.openMark = { [weak view] mark in
+            guard let view, let doc = view.document, mark.position < doc.pageCount,
+                  let page = doc.page(at: mark.position) else { return }
+            if let r = mark.rects.first, r.count == 4 {
+                view.go(to: CGRect(x: r[0], y: r[1], width: r[2], height: r[3]).insetBy(dx: 0, dy: -80), on: page)
+            } else {
+                view.go(to: page)
+            }
+        }
+        nav.removeMark = { [weak view] mark in
+            guard let view, let doc = view.document else { return }
+            BRPDFHighlight.remove(mark, from: doc, view: view)
+        }
 
         // Tapping a highlight offers "Remove bookmark".
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))

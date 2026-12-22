@@ -230,6 +230,13 @@ final class BRStore {
             .sorted { ($0.position, $0.location) < ($1.position, $1.location) }
     }
 
+    /// EPUB books used to be shown another way. Bookmarks made then cannot be placed in the new view.
+    func removeLegacyEPUBBookmarks(_ bookID: UUID) {
+        let before = payload.bookmarks.count
+        payload.bookmarks.removeAll { $0.bookID == bookID && $0.web != true }
+        if payload.bookmarks.count != before { save() }
+    }
+
     func bookmark(_ id: UUID) -> BRBookmark? { payload.bookmarks.first { $0.id == id } }
 
     /// Adds a bookmark. If the same place was already marked (even in another colour), the old mark is

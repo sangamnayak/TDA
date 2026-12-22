@@ -15,13 +15,37 @@ nonisolated struct BRRun: Hashable {
     var italic = false
 }
 
-nonisolated enum BRAlign { case leading, center, trailing }
+nonisolated enum BRAlign { case leading, center, trailing, justified }
 
 nonisolated enum BRBlockKind {
     case paragraph
     case heading(Int)
     case rule
     case image(Data)
+    case chapter(String?)      // the divider that opens a chapter (with a title when the chapter has none of its own)
+}
+
+/// An entry of the table of contents.
+nonisolated struct BRChapter: Identifiable {
+    var title: String
+    var blockIndex: Int
+    var progress = 0.0
+    var id: Int { blockIndex }
+}
+
+nonisolated struct BRSpineItem {
+    var path: String
+    var title: String?
+}
+
+nonisolated struct BREpubPackage {
+    var zip: BRZip
+    var spine: [BRSpineItem]
+}
+
+nonisolated struct BRLoadedBook {
+    var blocks: [BRBlock] = []
+    var chapters: [BRChapter] = []
 }
 
 nonisolated struct BRBlock: Identifiable {
@@ -49,6 +73,17 @@ nonisolated enum BRRegex {
         guard let m = re.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
               m.numberOfRanges > 1, m.range(at: 1).location != NSNotFound else { return nil }
         return ns.substring(with: m.range(at: 1))
+    }
+
+    /// Every match with all of its capture groups.
+    static func captures(_ pattern: String, in text: String) -> [[String]] {
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = text as NSString
+        return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { m in
+            (1..<max(m.numberOfRanges, 1)).map { g in
+                m.range(at: g).location == NSNotFound ? "" : ns.substring(with: m.range(at: g))
+            }
+        }
     }
 
     static func replace(_ pattern: String, in text: String, with template: String) -> String {
@@ -136,7 +171,8 @@ nonisolated struct BRCSS {
                 switch value {
                 case "center": style.align = .center
                 case "right", "end": style.align = .trailing
-                case "left", "start", "justify": style.align = .leading
+                case "justify": style.align = .justified
+                case "left", "start": style.align = .leading
                 default: break
                 }
             case "font-weight":
@@ -399,8 +435,6 @@ nonisolated struct BRHTMLParser {
         }
         guard !runs.isEmpty else { return }
 
-        var align = BRAlign.leading
-        for e in stack.reversed() where e.isBlock { if let a = e.style.align { align = a; break } }
         var kind = BRBlockKind.paragraph
         for e in stack.reversed() {
             if e.tag.count == 2, e.tag.hasPrefix("h"), let n = Int(e.tag.dropFirst()), (1...6).contains(n) {
@@ -408,8 +442,14 @@ nonisolated struct BRHTMLParser {
                 break
             }
         }
+        // What the book says wins. Without it: big headings centred, body text justified, like a printed book.
+        var align: BRAlign?
+        for e in stack.reversed() where e.isBlock { if let a = e.style.align { align = a; break } }
+        if align == nil {
+            if case .heading(let level) = kind { align = level <= 2 ? .center : .leading } else { align = .justified }
+        }
         let indented = stack.contains { $0.tag == "blockquote" || $0.tag == "li" }
-        blocks.append(BRBlock(kind: kind, runs: runs, align: align, indented: indented, chapterStart: takeChapterStart()))
+        blocks.append(BRBlock(kind: kind, runs: runs, align: align ?? .leading, indented: indented, chapterStart: takeChapterStart()))
         runs = []
     }
 }
@@ -418,17 +458,23 @@ nonisolated struct BRHTMLParser {
 
 nonisolated enum BRTextLoader {
 
-    /// The book as blocks. An empty list means nothing could be read.
-    static func blocks(url: URL, kind: BRKind) -> [BRBlock] {
-        var result: [BRBlock]
+    /// The book as blocks plus its chapters. No blocks means nothing could be read.
+    static func load(url: URL, kind: BRKind) -> BRLoadedBook {
+        var book: BRLoadedBook
         switch kind {
-        case .txt:  result = txt(url)
-        case .epub: result = epub(url)
-        case .docx: result = docx(url)
-        default:    result = []
+        case .txt:  book = BRLoadedBook(blocks: txt(url))
+        case .epub: book = epub(url)
+        case .docx: book = docx(url)
+        default:    book = BRLoadedBook()
         }
-        for i in result.indices { result[i].id = i }
-        return result
+        for i in book.blocks.indices { book.blocks[i].id = i }
+        let last = Double(max(book.blocks.count - 1, 1))
+        for i in book.chapters.indices { book.chapters[i].progress = Double(book.chapters[i].blockIndex) / last }
+        return book
+    }
+
+    private static func plain(_ block: BRBlock) -> String {
+        BRFormatText.clean(block.runs.map(\.text).joined())
     }
 
     // TXT
@@ -472,13 +518,13 @@ nonisolated enum BRTextLoader {
         return parts.joined(separator: "/")
     }
 
-    private static func epub(_ url: URL) -> [BRBlock] {
+    private static func epub(_ url: URL) -> BRLoadedBook {
         guard let zip = BRZip(url: url),
               let container = zip.read("META-INF/container.xml"),
               let containerXML = String(data: container, encoding: .utf8),
               let opfPath = BRRegex.firstMatch(#"full-path\s*=\s*["']([^"']+)["']"#, in: containerXML),
               let opfData = zip.read(opfPath),
-              let opf = String(data: opfData, encoding: .utf8) else { return [] }
+              let opf = String(data: opfData, encoding: .utf8) else { return BRLoadedBook() }
 
         var manifest: [String: String] = [:]
         for item in BRRegex.matches(#"<item\b[^>]*>"#, in: opf) {
@@ -487,10 +533,12 @@ nonisolated enum BRTextLoader {
                 manifest[id] = href
             }
         }
+        let titles = tableOfContents(zip: zip, opf: opf, opfPath: opfPath)
 
         var css = BRCSS()
         var loadedCSS = Set<String>()
-        var result: [BRBlock] = []
+        var book = BRLoadedBook()
+        var sectionNumber = 0
 
         for ref in BRRegex.matches(#"<itemref\b[^>]*>"#, in: opf) {
             guard let idref = BRRegex.firstMatch(#"\bidref\s*=\s*["']([^"']+)["']"#, in: ref),
@@ -515,17 +563,111 @@ nonisolated enum BRTextLoader {
                       data.count < 4_000_000 else { return nil }
                 return data
             }
-            result.append(contentsOf: parser.parse(html))
+            let fileBlocks = parser.parse(html)
+            guard !fileBlocks.isEmpty else { continue }
+
+            let hasText = fileBlocks.contains {
+                if case .paragraph = $0.kind { return true }
+                if case .heading = $0.kind { return true }
+                return false
+            }
+            // Cover and picture pages: no chapter divider.
+            guard hasText else { book.blocks.append(contentsOf: fileBlocks); continue }
+
+            sectionNumber += 1
+            var ownHeading: String?
+            for b in fileBlocks.prefix(4) {
+                if case .heading = b.kind { ownHeading = plain(b); break }
+            }
+            let title = titles[chapter] ?? ownHeading ?? "Section \(sectionNumber)"
+
+            let start = book.blocks.count
+            // A divider between chapters. When the chapter has no heading of its own, it shows the title.
+            if !book.blocks.isEmpty {
+                book.blocks.append(BRBlock(kind: .chapter(ownHeading == nil ? title : nil)))
+            }
+            book.chapters.append(BRChapter(title: title, blockIndex: start))
+            book.blocks.append(contentsOf: fileBlocks)
+        }
+        return book
+    }
+
+    /// File path -> chapter title, from the book's own table of contents (EPUB 3 nav, or EPUB 2 NCX).
+    private static func tableOfContents(zip: BRZip, opf: String, opfPath: String) -> [String: String] {
+        var result: [String: String] = [:]
+
+        func title(from html: String) -> String {
+            BRFormatText.clean(BRRegex.decodeEntities(BRRegex.replace(#"<[^>]+>"#, in: html, with: " ")))
+        }
+
+        let items = BRRegex.matches(#"<item\b[^>]*>"#, in: opf)
+
+        // EPUB 3: <nav epub:type="toc"> with links
+        if let navItem = items.first(where: { BRRegex.firstMatch(#"\bproperties\s*=\s*["']([^"']*)["']"#, in: $0)?.contains("nav") == true }),
+           let href = BRRegex.firstMatch(#"\bhref\s*=\s*["']([^"']+)["']"#, in: navItem) {
+            let navPath = resolve(href, from: opfPath)
+            if let data = zip.read(navPath), let html = String(data: data, encoding: .utf8) {
+                let scope = BRRegex.firstMatch(#"(?s)<nav\b[^>]*toc[^>]*>(.*?)</nav>"#, in: html) ?? html
+                for g in BRRegex.captures(#"(?s)<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>"#, in: scope) where g.count == 2 {
+                    let t = title(from: g[1])
+                    let path = resolve(g[0], from: navPath)
+                    if !t.isEmpty, result[path] == nil { result[path] = t }
+                }
+            }
+        }
+
+        // EPUB 2: toc.ncx
+        if result.isEmpty,
+           let ncxItem = items.first(where: { $0.contains("application/x-dtbncx+xml") }),
+           let href = BRRegex.firstMatch(#"\bhref\s*=\s*["']([^"']+)["']"#, in: ncxItem) {
+            let ncxPath = resolve(href, from: opfPath)
+            if let data = zip.read(ncxPath), let xml = String(data: data, encoding: .utf8) {
+                for g in BRRegex.captures(#"(?s)<navPoint\b.*?<text>(.*?)</text>.*?<content\b[^>]*?src\s*=\s*["']([^"']+)["']"#, in: xml) where g.count == 2 {
+                    let t = title(from: g[0])
+                    let path = resolve(g[1], from: ncxPath)
+                    if !t.isEmpty, result[path] == nil { result[path] = t }
+                }
+            }
         }
         return result
     }
 
+    // EPUB, as pages for the web view
+
+    /// Opens an EPUB and lists its files in reading order, with chapter titles from its table of contents.
+    static func epubPackage(url: URL) -> BREpubPackage? {
+        guard let zip = BRZip(url: url),
+              let container = zip.read("META-INF/container.xml"),
+              let containerXML = String(data: container, encoding: .utf8),
+              let opfPath = BRRegex.firstMatch(#"full-path\s*=\s*["']([^"']+)["']"#, in: containerXML),
+              let opfData = zip.read(opfPath),
+              let opf = String(data: opfData, encoding: .utf8) else { return nil }
+
+        var manifest: [String: String] = [:]
+        for item in BRRegex.matches(#"<item\b[^>]*>"#, in: opf) {
+            if let id = BRRegex.firstMatch(#"\bid\s*=\s*["']([^"']+)["']"#, in: item),
+               let href = BRRegex.firstMatch(#"\bhref\s*=\s*["']([^"']+)["']"#, in: item) {
+                manifest[id] = href
+            }
+        }
+        let titles = tableOfContents(zip: zip, opf: opf, opfPath: opfPath)
+        var spine: [BRSpineItem] = []
+        for ref in BRRegex.matches(#"<itemref\b[^>]*>"#, in: opf) {
+            guard let idref = BRRegex.firstMatch(#"\bidref\s*=\s*["']([^"']+)["']"#, in: ref),
+                  let href = manifest[idref] else { continue }
+            let path = resolve(href, from: opfPath)
+            guard zip.entries[path] != nil else { continue }
+            spine.append(BRSpineItem(path: path, title: titles[path]))
+        }
+        return spine.isEmpty ? nil : BREpubPackage(zip: zip, spine: spine)
+    }
+
     // DOCX
 
-    private static func docx(_ url: URL) -> [BRBlock] {
+    private static func docx(_ url: URL) -> BRLoadedBook {
         guard let zip = BRZip(url: url),
               let data = zip.read("word/document.xml"),
-              let xml = String(data: data, encoding: .utf8) else { return [] }
+              let xml = String(data: data, encoding: .utf8) else { return BRLoadedBook() }
         var result: [BRBlock] = []
 
         for para in xml.components(separatedBy: "</w:p>") {
@@ -562,6 +704,21 @@ nonisolated enum BRTextLoader {
             }
             result.append(BRBlock(kind: kind, runs: runs, align: align))
         }
-        return result
+        // Headings of level 1 and 2 make the table of contents.
+        var chapters: [BRChapter] = []
+        for (i, b) in result.enumerated() {
+            if case .heading(let level) = b.kind, level <= 2 {
+                let t = plain(b)
+                if !t.isEmpty { chapters.append(BRChapter(title: t, blockIndex: i)) }
+            }
+        }
+        return BRLoadedBook(blocks: result, chapters: chapters)
+    }
+}
+
+nonisolated enum BRFormatText {
+    /// One line of text: line breaks and repeated spaces become single spaces.
+    static func clean(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
     }
 }
