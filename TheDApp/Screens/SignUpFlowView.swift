@@ -35,20 +35,20 @@ struct SignUpFlowView: View {
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(.white)
-                        .foregroundStyle(.black)
+                        .background(Color.primary)
+                        .foregroundStyle(Color(.systemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
 
                 if step == .intro && UserStore.hasAccount {
                     Button("Already have a profile? Login") { session.showLogin() }
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
             }
             .padding(24)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
         }
         .alert("Please read", isPresented: $showIntroAlert) {
             Button("I Understand") { UserStore.hasSeenIntro = true }
@@ -71,7 +71,7 @@ struct SignUpFlowView: View {
             Spacer()
             Text("Step \(step.rawValue) of 3")
                 .font(.footnote)
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -84,7 +84,7 @@ struct SignUpFlowView: View {
                 Text("Let's create your profile")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                 Text("Follow these 3 quick steps:")
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Enter your name", systemImage: "1.circle")
                     Label("Enter your mobile number (your UserID)", systemImage: "2.circle")
@@ -121,7 +121,7 @@ struct SignUpFlowView: View {
                                         @ViewBuilder fields: () -> Fields) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(title).font(.system(size: 26, weight: .bold, design: .rounded))
-            Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.6))
+            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
             fields()
         }
     }
@@ -172,7 +172,7 @@ extension View {
     func fieldStyle() -> some View {
         self
             .padding()
-            .background(.white.opacity(0.1))
+            .background(Color.primary.opacity(0.1))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)

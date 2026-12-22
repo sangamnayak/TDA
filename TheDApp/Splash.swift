@@ -17,12 +17,12 @@ struct SplashScreenView: View {
                     VStack(spacing: 20) {
                         Text("TheDApp")
                             .font(.system(size: 30, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundStyle(.primary)
                             .tracking(1.5)
 
                         Text("For Your Daily Use")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.4))
+                            .foregroundStyle(.secondary)
                             .tracking(2)
                     }
                     .opacity(opacity)

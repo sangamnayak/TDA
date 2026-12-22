@@ -17,7 +17,7 @@ struct LoginView: View {
                 Text("Welcome back")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                 Text("Enter your details to continue.")
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.secondary)
 
                 TextField("UserID (mobile number)", text: $userID)
                     .keyboardType(.numberPad)
@@ -35,18 +35,18 @@ struct LoginView: View {
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(.white)
-                        .foregroundStyle(.black)
+                        .background(Color.primary)
+                        .foregroundStyle(Color(.systemBackground))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
 
                 Button("Create a new profile? Sign Up") { showNewProfileAlert = true }
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
             .padding(24)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
         }
         .alert("Create a new profile?", isPresented: $showNewProfileAlert) {
             Button("Continue", role: .destructive) { session.showSignUp() }
