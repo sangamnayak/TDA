@@ -18,6 +18,11 @@ enum UserStore {
         static let pwHash = "pwHash"
         static let name = "name"
         static let welcome = "welcomeMessage"
+        static let secQuestion = "secQuestion"
+        static let secSalt = "secSalt"
+        static let secHash = "secHash"
+        static let resetFailures = "resetFailures"
+        static let resetLockUntil = "resetLockUntil"
     }
 
     static var hasSeenIntro: Bool {
@@ -47,6 +52,34 @@ enum UserStore {
               let pwSalt = defaults.data(forKey: Keys.pwSalt),
               let pwHash = defaults.data(forKey: Keys.pwHash) else { return nil }
         return (name, idSalt, idHash, pwSalt, pwHash)
+    }
+
+    // MARK: Security question (for "Forgot password")
+
+    /// The question is kept as text so it can be shown. The answer is never kept: only a salted one-way hash.
+    static func saveSecurity(question: String, salt: Data, hash: Data) {
+        defaults.set(question, forKey: Keys.secQuestion)
+        defaults.set(salt, forKey: Keys.secSalt)
+        defaults.set(hash, forKey: Keys.secHash)
+        resetFailures = 0
+        resetLockUntil = 0
+    }
+
+    static func loadSecurity() -> (question: String, salt: Data, hash: Data)? {
+        guard let question = defaults.string(forKey: Keys.secQuestion),
+              let salt = defaults.data(forKey: Keys.secSalt),
+              let hash = defaults.data(forKey: Keys.secHash) else { return nil }
+        return (question, salt, hash)
+    }
+
+    /// Wrong answers in a row, and until when "Forgot password" is locked after too many.
+    static var resetFailures: Int {
+        get { defaults.integer(forKey: Keys.resetFailures) }
+        set { defaults.set(newValue, forKey: Keys.resetFailures) }
+    }
+    static var resetLockUntil: Double {
+        get { defaults.double(forKey: Keys.resetLockUntil) }
+        set { defaults.set(newValue, forKey: Keys.resetLockUntil) }
     }
 
     /// Wipes everything this app has stored (profile and all future data).

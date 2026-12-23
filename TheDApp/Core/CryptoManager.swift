@@ -31,6 +31,13 @@ enum CryptoManager {
         return Data(derived)
     }
 
+    /// A security answer is compared without caring about capitals, accents or extra spaces:
+    /// " Mumbai  " and "mumbai" are the same answer.
+    static func normalizedAnswer(_ text: String) -> String {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return folded.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
+    }
+
     static func symmetricKey(from secret: String, salt: Data) -> SymmetricKey {
         SymmetricKey(data: pbkdf2(secret, salt: salt))
     }

@@ -7,6 +7,8 @@ struct LoginView: View {
     @State private var password = ""
     @State private var errorMessage: String?
     @State private var showNewProfileAlert = false
+    @State private var showForgot = false
+    @State private var showResetDone = false
 
     var body: some View {
         ZStack {
@@ -23,6 +25,11 @@ struct LoginView: View {
                     .keyboardType(.numberPad)
                     .fieldStyle()
                 SecureField("Password", text: $password).fieldStyle()
+
+                Button("Forgot password?") { showForgot = true }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
 
                 if let errorMessage {
                     Text(errorMessage).font(.footnote).foregroundStyle(.red)
@@ -47,6 +54,22 @@ struct LoginView: View {
             }
             .padding(24)
             .foregroundStyle(.primary)
+        }
+        .sheet(isPresented: $showForgot) {
+            ForgotPasswordView {
+                password = ""
+                errorMessage = nil
+                // The sheet is closing: show the message once it is gone.
+                Task {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    showResetDone = true
+                }
+            }
+        }
+        .alert("Password changed", isPresented: $showResetDone) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Log in with your new password.")
         }
         .alert("Create a new profile?", isPresented: $showNewProfileAlert) {
             Button("Continue", role: .destructive) { session.showSignUp() }

@@ -15,18 +15,21 @@ struct EditProfileView: View {
     @State private var editUserID = false
     @State private var editPassword = false
     @State private var editWelcome = false
+    @State private var editSecurity = false
 
     @State private var name = ""
     @State private var userID = ""
     @State private var newPassword = ""
     @State private var confirmPassword = ""
     @State private var welcome = ""
+    @State private var question = ""
+    @State private var answer = ""
 
     @State private var passwordEntry = ""
     @State private var showPasswordAlert = false
     @State private var errorMessage: String?
 
-    private var anySelected: Bool { editName || editUserID || editPassword || editWelcome }
+    private var anySelected: Bool { editName || editUserID || editPassword || editWelcome || editSecurity }
 
     var body: some View {
         NavigationStack {
@@ -57,6 +60,11 @@ struct EditProfileView: View {
                     if editWelcome {
                         TextField("Welcome message", text: $welcome)
                     }
+
+                    CheckRow(title: "Security question", isOn: $editSecurity)
+                    if editSecurity {
+                        SecurityQuestionFields(question: $question, answer: $answer, styled: false)
+                    }
                 }
 
                 if let errorMessage {
@@ -67,7 +75,7 @@ struct EditProfileView: View {
                     }
                 }
             }
-            .animation(.default, value: [editName, editUserID, editPassword, editWelcome])
+            .animation(.default, value: [editName, editUserID, editPassword, editWelcome, editSecurity])
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -116,6 +124,15 @@ struct EditProfileView: View {
             errorMessage = "Please enter a welcome message."; return
         }
 
+        if editSecurity {
+            guard question.trimmingCharacters(in: .whitespaces).count >= 8 else {
+                errorMessage = "Choose or write a security question."; return
+            }
+            guard !answer.trimmingCharacters(in: .whitespaces).isEmpty else {
+                errorMessage = "Please type your answer."; return
+            }
+        }
+
         passwordEntry = ""
         showPasswordAlert = true
     }
@@ -126,6 +143,10 @@ struct EditProfileView: View {
         if editUserID { changes.userID = userID }
         if editPassword { changes.password = newPassword }
         if editWelcome { changes.welcomeMessage = welcome.trimmingCharacters(in: .whitespaces) }
+        if editSecurity {
+            changes.securityQuestion = question
+            changes.securityAnswer = answer
+        }
 
         do {
             try session.updateProfile(changes, currentPassword: passwordEntry)

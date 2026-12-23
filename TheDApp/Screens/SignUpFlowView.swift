@@ -3,13 +3,15 @@ import SwiftUI
 struct SignUpFlowView: View {
     @Environment(AppSession.self) private var session
 
-    private enum Step: Int { case intro, name, mobile, password }
+    private enum Step: Int { case intro, name, mobile, password, security }
 
     @State private var step: Step = .intro
     @State private var name = ""
     @State private var mobile = ""
     @State private var password = ""
     @State private var confirmPassword = ""
+    @State private var securityQuestion = ""
+    @State private var securityAnswer = ""
     @State private var errorMessage: String?
     @State private var showIntroAlert = !UserStore.hasSeenIntro
 
@@ -69,7 +71,7 @@ struct SignUpFlowView: View {
                     .font(.title3.weight(.semibold))
             }
             Spacer()
-            Text("Step \(step.rawValue) of 3")
+            Text("Step \(step.rawValue) of 4")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -83,12 +85,13 @@ struct SignUpFlowView: View {
                 Spacer().frame(height: 60)
                 Text("Let's create your profile")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
-                Text("Follow these 3 quick steps:")
+                Text("Follow these 4 quick steps:")
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Enter your name", systemImage: "1.circle")
                     Label("Enter your mobile number (your UserID)", systemImage: "2.circle")
                     Label("Set a password", systemImage: "3.circle")
+                    Label("Choose a security question", systemImage: "4.circle")
                 }
             }
 
@@ -114,6 +117,11 @@ struct SignUpFlowView: View {
                 SecureField("Password", text: $password).fieldStyle()
                 SecureField("Confirm password", text: $confirmPassword).fieldStyle()
             }
+
+        case .security:
+            question("Security question", subtitle: "If you forget your password, answering this lets you set a new one.") {
+                SecurityQuestionFields(question: $securityQuestion, answer: $securityAnswer)
+            }
         }
     }
 
@@ -129,7 +137,7 @@ struct SignUpFlowView: View {
     private var buttonTitle: String {
         switch step {
         case .intro:    return "Get Started"
-        case .password: return "Create Profile"
+        case .security: return "Create Profile"
         default:        return "Next"
         }
     }
@@ -162,8 +170,18 @@ struct SignUpFlowView: View {
             guard password == confirmPassword else {
                 errorMessage = "Passwords don't match."; return
             }
+            step = .security
+
+        case .security:
+            guard securityQuestion.trimmingCharacters(in: .whitespaces).count >= 8 else {
+                errorMessage = "Choose or write a security question."; return
+            }
+            guard !securityAnswer.trimmingCharacters(in: .whitespaces).isEmpty else {
+                errorMessage = "Please type your answer."; return
+            }
             session.signUp(name: name.trimmingCharacters(in: .whitespaces),
-                           mobile: mobile, password: password)
+                           mobile: mobile, password: password,
+                           question: securityQuestion, answer: securityAnswer)
         }
     }
 }
